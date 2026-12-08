@@ -2,14 +2,17 @@
 
 Extension Chrome Manifest V3 qui enregistre le son ou l’image et le son d’un onglet Chrome. La capture n’utilise pas le microphone.
 
-## Récupération des sources originales (version expérimentale 1.6.0)
+## Récupération des sources originales (version expérimentale 1.7.0)
 
 Le bouton **Analyser les sources** inspecte les éléments audio/vidéo et les ressources réseau visibles par la page.
 
 - Les fichiers directs (MP4, WebM, MP3, M4A, etc.) peuvent être téléchargés depuis la liste.
-- Les playlists HLS VOD complètes non chiffrées, terminées par `#EXT-X-ENDLIST` et contenant des segments MPEG-TS (`.ts`), peuvent être récupérées directement sans lire la vidéo en temps réel. Les segments sont assemblés dans l’ordre en un fichier `.ts`.
+- Les playlists HLS VOD complètes non chiffrées, terminées par `#EXT-X-ENDLIST` et contenant des segments MPEG-TS (`.ts`), peuvent être récupérées directement sans lire la vidéo en temps réel. La récupération accepte désormais les playlists HLS standard sans signature spécifique, tout en conservant le traitement des URL signées de PhysioLearning. Les segments sont assemblés dans l’ordre en un fichier `.ts`.
+- Vimeo peut exposer des fichiers MP4 ou des playlists HLS selon la vidéo, le compte et les réglages du lecteur. La récupération dépend de l’accessibilité réelle de la source.
+- YouTube utilise généralement des flux adaptatifs via Media Source Extensions. L’extension ne reconstitue pas automatiquement ces flux : utiliser la capture audio/vidéo de l’onglet.
+- Les flux DASH sont détectés, mais leur téléchargement n’est pas encore pris en charge.
 - Les flux utilisant des URL blob:, Media Source Extensions, des segments masqués, des cookies ou des signatures spécifiques peuvent ne pas être récupérables par cette méthode.
-- Les playlists HLS chiffrées (`#EXT-X-KEY`), les segments fMP4 (`#EXT-X-MAP`), les flux DASH et les contenus protégés par DRM ne sont pas pris en charge. Aucun contournement DRM n’est effectué.
+- Les playlists HLS chiffrées (`#EXT-X-KEY`), les segments fMP4 (`#EXT-X-MAP`), les flux DASH (détection uniquement) et les contenus protégés par DRM ne sont pas pris en charge. Aucun contournement DRM n’est effectué.
 - Le téléchargement dépend de l’accès du navigateur aux playlists et aux segments (session, cookies, URL signées et règles du serveur).
 - Si aucune source directe exploitable n’est trouvée, utiliser la capture audio ou vidéo habituelle.
 
