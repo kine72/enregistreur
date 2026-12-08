@@ -66,3 +66,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.status) render(changes.status.newValue);
 });
 refresh().catch(() => {});
+
+$("open-transcriber").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("transcribe.html") });
+});
