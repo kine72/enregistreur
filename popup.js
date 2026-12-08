@@ -2,6 +2,8 @@ const $ = id => document.getElementById(id);
 const audioButton = $("start-audio");
 const videoButton = $("start-video");
 const stopButton = $("stop");
+const scanButton = $("scan-sources");
+const sourceList = $("source-list");
 
 const labels = {
   idle: ["Prêt à enregistrer", "Choisis le type de capture à démarrer."],
@@ -26,10 +28,9 @@ function render(status = {}) {
   const busy = ["recording", "paused", "exporting"].includes(state);
   audioButton.disabled = busy;
   videoButton.disabled = busy;
+  scanButton.disabled = busy;
   stopButton.disabled = !["recording", "paused"].includes(state);
-  stopButton.textContent = status.mode === "video"
-    ? "Arrêter et enregistrer la vidéo"
-    : "Arrêter et enregistrer le MP3";
+  stopButton.textContent = status.mode === "video" ? "Arrêter et enregistrer la vidéo" : "Arrêter et enregistrer le MP3";
 }
 
 async function refresh() {
@@ -58,9 +59,77 @@ async function start(mode) {
   }
 }
 
+function showSources(sources) {
+  sourceList.replaceChildren();
+  if (!sources.length) {
+    const empty = document.createElement("p");
+    empty.className = "source-empty";
+    empty.textContent = "Aucune source directe détectée. Le lecteur utilise peut-être un flux segmenté ou une source masquée.";
+    sourceList.append(empty);
+    return;
+  }
+  for (const source of sources) {
+    const item = document.createElement("div");
+    item.className = "source-item";
+    const info = document.createElement("div");
+    info.className = "source-info";
+    const name = document.createElement("strong");
+    name.textContent = source.name;
+    const type = document.createElement("small");
+    type.textContent = source.kind === "file" ? "Fichier média direct" : source.kind === "hls" ? "Flux HLS détecté (.m3u8)" : "Flux DASH détecté (.mpd)";
+    info.append(name, type);
+    item.append(info);
+    if (source.downloadable) {
+      const button = document.createElement("button");
+      button.className = "download-source";
+      button.textContent = "Télécharger";
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        button.textContent = "Préparation…";
+        try {
+          const result = await chrome.runtime.sendMessage({
+            type: "DOWNLOAD_MEDIA_SOURCE",
+            url: source.url,
+            filename: source.name
+          });
+          if (!result?.ok) throw new Error(result?.error || "Téléchargement impossible.");
+          button.textContent = "Lancé";
+        } catch (error) {
+          button.disabled = false;
+          button.textContent = "Réessayer";
+          $("error").textContent = error.message || String(error);
+        }
+      });
+      item.append(button);
+    } else {
+      const note = document.createElement("small");
+      note.className = "source-note";
+      note.textContent = "Détection uniquement pour le moment";
+      item.append(note);
+    }
+    sourceList.append(item);
+  }
+}
+
+scanButton.addEventListener("click", async () => {
+  $("error").textContent = "";
+  sourceList.textContent = "Analyse des sources de la page…";
+  scanButton.disabled = true;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) throw new Error("Aucun onglet actif.");
+    const result = await chrome.tabs.sendMessage(tab.id, { type: "SCAN_MEDIA_SOURCES" });
+    showSources(result?.sources || []);
+  } catch (error) {
+    sourceList.textContent = "Impossible d’analyser cette page. Recharge l’onglet puis réessaie.";
+    $("error").textContent = error.message || String(error);
+  } finally {
+    scanButton.disabled = false;
+  }
+});
+
 audioButton.addEventListener("click", () => start("audio"));
 videoButton.addEventListener("click", () => start("video"));
-
 stopButton.addEventListener("click", async () => {
   $("error").textContent = "";
   stopButton.disabled = true;
@@ -73,7 +142,6 @@ stopButton.addEventListener("click", async () => {
     stopButton.disabled = false;
   }
 });
-
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.status) render(changes.status.newValue);
 });
