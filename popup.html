@@ -8,25 +8,19 @@
 </head>
 <body>
   <main class="app">
-    <header>
-      <div class="logo">●</div>
-      <div><h1>Enregistreur</h1><p>Audio de formation</p></div>
-    </header>
-
+    <header><div class="logo">●</div><div><h1>Enregistreur</h1><p>Audio et vidéo Chrome</p></div></header>
     <label for="filename">Nom de l’enregistrement</label>
     <input id="filename" type="text" maxlength="80" placeholder="Ma formation">
-
     <section class="status-card">
       <div class="status-line"><span id="status-dot" class="dot"></span><strong id="status-title">Prêt à enregistrer</strong></div>
-      <p id="status-message">Ouvre une vidéo dans cet onglet, puis démarre une session.</p>
-      <div class="timer" id="timer">MP3</div>
-      <small id="status-detail">La lecture et les pauses seront suivies automatiquement.</small>
+      <p id="status-message">Choisis le type de capture à démarrer.</p>
+      <div class="timer" id="timer">PRÊT</div>
+      <small id="status-detail">La capture vidéo suit la lecture et les pauses du lecteur Chrome.</small>
     </section>
-
-    <button id="start" class="primary">Démarrer une session</button>
-    <button id="stop" class="secondary" disabled>Arrêter et exporter en MP3</button>
-    <button id="open-transcriber" class="secondary">Transcrire un MP3 en Markdown</button>
-    <p class="footnote">Le son de l’onglet est capturé, pas celui du microphone.</p>
+    <button id="start-audio" class="primary">Démarrer l’enregistrement audio</button>
+    <button id="start-video" class="video-button">Démarrer l’enregistrement vidéo</button>
+    <button id="stop" class="secondary" disabled>Arrêter et enregistrer le fichier</button>
+    <p class="footnote">La capture concerne uniquement l’onglet Chrome actif. Le son reste audible sur le PC.</p>
     <p id="error" class="error" role="alert"></p>
   </main>
   <script src="popup.js"></script>
