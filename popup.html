@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enregistreur de formation</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="logo">●</div>
+      <div><h1>Enregistreur</h1><p>Audio de formation</p></div>
+    </header>
+
+    <label for="filename">Nom de l’enregistrement</label>
+    <input id="filename" type="text" maxlength="80" placeholder="Ma formation">
+
+    <section class="status-card">
+      <div class="status-line"><span id="status-dot" class="dot"></span><strong id="status-title">Prêt à enregistrer</strong></div>
+      <p id="status-message">Ouvre une vidéo dans cet onglet, puis démarre une session.</p>
+      <div class="timer" id="timer">MP3</div>
+      <small id="status-detail">La lecture et les pauses seront suivies automatiquement.</small>
+    </section>
+
+    <button id="start" class="primary">Démarrer une session</button>
+    <button id="stop" class="secondary" disabled>Arrêter et exporter en MP3</button>
+    <p class="footnote">Le son de l’onglet est capturé, pas celui du microphone.</p>
+    <p id="error" class="error" role="alert"></p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
