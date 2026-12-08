@@ -11,7 +11,7 @@ async function ensureOffscreenDocument() {
   await chrome.offscreen.createDocument({
     url: "offscreen.html",
     reasons: ["USER_MEDIA"],
-    justification: "Capturer et encoder le son de l’onglet Chrome choisi par l’utilisateur."
+    justification: "Capturer et encoder l’audio ou la vidéo de l’onglet Chrome choisi par l’utilisateur."
   });
 }
 
@@ -24,72 +24,82 @@ async function stopCapture() {
   await sendToOffscreen({ type: "STOP_CAPTURE" });
 }
 
+async function startSession(message, mode) {
+  if (activeSession) throw new Error("Une session est déjà en cours.");
+  const tab = await chrome.tabs.get(message.tabId);
+  let initialState = { hasVideo: false, playing: true, ended: false };
+  try {
+    initialState = await chrome.tabs.sendMessage(tab.id, { type: "GET_VIDEO_STATE" });
+  } catch (_) {}
+  if (mode === "video" && !initialState?.hasVideo) {
+    throw new Error("Aucune vidéo HTML5 détectée dans cet onglet. Lance la vidéo puis réessaie.");
+  }
+
+  await ensureOffscreenDocument();
+  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+  const filename = (message.filename || "formation").trim().replace(/[\\/:*?"<>|]+/g, "-") || "formation";
+  activeSession = { tabId: tab.id, filename, mode };
+
+  const result = await sendToOffscreen({
+    type: mode === "video" ? "START_VIDEO_CAPTURE" : "START_CAPTURE",
+    streamId, initialState, filename
+  });
+  if (!result?.ok) throw new Error(result?.error || "La capture n’a pas pu démarrer.");
+
+  await setStatus({
+    state: initialState.hasVideo && !initialState.playing ? "paused" : "recording",
+    mode, filename,
+    message: mode === "video" ? "Capture vidéo démarrée." : "Capture audio démarrée."
+  });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target === "offscreen") return false;
 
-  if (message.type === "START_SESSION") {
-    (async () => {
-      if (activeSession) throw new Error("Une session est déjà en cours.");
-      const tab = await chrome.tabs.get(message.tabId);
-      let initialState = { hasVideo: false, playing: true, ended: false };
-      try {
-        initialState = await chrome.tabs.sendMessage(tab.id, { type: "GET_VIDEO_STATE" });
-      } catch (_) {
-        // Si aucun script de contenu n'est disponible, on capture l'onglet sans synchronisation vidéo.
-      }
-      await ensureOffscreenDocument();
-      const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-      activeSession = {
-        tabId: tab.id,
-        filename: (message.filename || "formation").trim().replace(/[\\/:*?"<>|]+/g, "-") || "formation"
-      };
-      const result = await sendToOffscreen({
-        type: "START_CAPTURE",
-        streamId,
-        initialState,
-        filename: activeSession.filename
+  if (message.type === "START_SESSION" || message.type === "START_VIDEO_SESSION") {
+    const mode = message.type === "START_VIDEO_SESSION" ? "video" : "audio";
+    startSession(message, mode)
+      .then(() => sendResponse({ ok: true }))
+      .catch(async error => {
+        activeSession = null;
+        await setStatus({ state: "idle", mode: null, message: error.message || "Impossible de démarrer la capture." });
+        sendResponse({ ok: false, error: error.message || String(error) });
       });
-      if (!result?.ok) throw new Error(result?.error || "La capture audio n’a pas pu démarrer.");
-      await setStatus({
-        state: initialState.hasVideo && !initialState.playing ? "paused" : "recording",
-        filename: activeSession.filename,
-        message: "Session démarrée."
-      });
-      sendResponse({ ok: true });
-    })().catch(async error => {
-      activeSession = null;
-      await setStatus({ state: "idle", message: error.message || "Impossible de démarrer la capture." });
-      sendResponse({ ok: false, error: error.message || String(error) });
-    });
     return true;
   }
 
   if (message.type === "VIDEO_STATE" && activeSession && sender.tab?.id === activeSession.tabId) {
     (async () => {
-      if (message.state?.ended) {
-        await stopCapture();
-        return;
-      }
+      if (message.state?.ended) { await stopCapture(); return; }
       await sendToOffscreen({ type: "VIDEO_STATE", state: message.state });
     })().catch(() => {});
     return false;
   }
 
   if (message.type === "STOP_SESSION") {
-    stopCapture().then(() => sendResponse({ ok: true })).catch(error => sendResponse({ ok: false, error: error.message }));
+    stopCapture().then(() => sendResponse({ ok: true }))
+      .catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
 
   if (message.type === "OFFSCREEN_STATUS") {
     setStatus(message.status || {});
-    if (message.status?.state === "idle") activeSession = null;
+    if (message.status?.state === "idle" && !["audio", "video"].includes(message.status?.mode)) activeSession = null;
     return false;
   }
 
-  if (message.type === "ENCODED_AUDIO") {
-    pendingExport = { blobUrl: message.blobUrl, filename: message.filename || activeSession?.filename || "formation" };
+  if (message.type === "ENCODED_AUDIO" || message.type === "ENCODED_VIDEO") {
+    const isVideo = message.type === "ENCODED_VIDEO";
+    pendingExport = {
+      blobUrl: message.blobUrl,
+      filename: message.filename || activeSession?.filename || "formation",
+      format: isVideo ? "webm" : "mp3"
+    };
     activeSession = null;
-    setStatus({ state: "exporting", message: "Conversion MP3 terminée. Préparation du téléchargement…" });
+    setStatus({
+      state: "exporting", mode: isVideo ? "video" : "audio",
+      message: isVideo ? "Vidéo finalisée. Préparation du téléchargement…" : "MP3 finalisé. Préparation du téléchargement…"
+    });
     chrome.tabs.create({ url: chrome.runtime.getURL("save.html"), active: true });
     return false;
   }
@@ -102,7 +112,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === "DOWNLOAD_STARTED") {
     if (message.blobUrl) sendToOffscreen({ type: "REVOKE_BLOB_URL", url: message.blobUrl }).catch(() => {});
-    setStatus({ state: "idle", message: "Fichier MP3 prêt. Téléchargement lancé." });
+    setStatus({ state: "idle", mode: null, message: "Fichier prêt. Téléchargement lancé." });
     return false;
   }
 
@@ -110,7 +120,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.local.get("status").then(result => sendResponse(result.status || { state: "idle" }));
     return true;
   }
-
   return false;
 });
 
