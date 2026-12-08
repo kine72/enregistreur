@@ -70,6 +70,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         .replace(/[\\/:*?"<>|]+/g, "-").slice(0, 150);
       const downloadId = await chrome.downloads.download({
         url: url.href,
+        referrer: typeof message.referrer === "string" && message.referrer.startsWith("https://") || typeof message.referrer === "string" && message.referrer.startsWith("http://") ? message.referrer : undefined,
         filename: "Enregistrements/" + filename,
         conflictAction: "uniquify",
         saveAs: true
