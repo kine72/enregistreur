@@ -1,0 +1,6 @@
+LAMEjs
+Source: https://github.com/zhuker/lamejs
+The project README identifies LAMEjs as LGPL-licensed. This extension includes the standalone minified browser build (lame.min.js) and does not modify it.
+Please consult the upstream project for the complete license text and terms:
+https://github.com/zhuker/lamejs
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
