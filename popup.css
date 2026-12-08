@@ -21,7 +21,7 @@ small { color: #8a93a2; font-size: 10px; }
 button { width: 100%; border: 0; border-radius: 9px; padding: 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .primary { background: #172033; color: white; }
+.video-button { margin-top: 8px; background: #3158d5; color: white; }
 .secondary { margin-top: 8px; background: #e4e8ef; color: #172033; }
 .footnote { margin: 13px 0 0; color: #818a99; font-size: 10px; text-align: center; }
 .error { margin: 8px 0 0; color: #c62828; font-size: 11px; line-height: 1.4; }
-#open-transcriber { margin-top: 8px; background: #e8edf7; color: #172033; }
