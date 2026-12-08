@@ -20,6 +20,12 @@
     <button id="start-audio" class="primary">Démarrer l’enregistrement audio</button>
     <button id="start-video" class="video-button">Démarrer l’enregistrement vidéo</button>
     <button id="stop" class="secondary" disabled>Arrêter et enregistrer le fichier</button>
+    <section class="source-section">
+      <h2>Récupération de la source originale</h2>
+      <p>Analyse les médias détectables sur la page, sans lancer l’enregistrement.</p>
+      <button id="scan-sources" class="scan-button">Analyser les sources</button>
+      <div id="source-list" aria-live="polite"></div>
+    </section>
     <p class="footnote">La capture concerne uniquement l’onglet Chrome actif. Le son reste audible sur le PC.</p>
     <p id="error" class="error" role="alert"></p>
   </main>
