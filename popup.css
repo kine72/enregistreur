@@ -24,3 +24,4 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .secondary { margin-top: 8px; background: #e4e8ef; color: #172033; }
 .footnote { margin: 13px 0 0; color: #818a99; font-size: 10px; text-align: center; }
 .error { margin: 8px 0 0; color: #c62828; font-size: 11px; line-height: 1.4; }
+#open-transcriber { margin-top: 8px; background: #e8edf7; color: #172033; }
