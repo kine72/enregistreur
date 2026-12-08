@@ -13,10 +13,15 @@ let videoRecorder = null;
 let videoChunks = [];
 let hlsDownloadActive = false;
 
-async function fetchHlsText(url) {
-  const response = await fetch(url, { credentials: "include", cache: "no-store" });
+async function fetchHlsText(url, referrer) {
+  const options = { credentials: "include", cache: "no-store" };
+  if (referrer && /^https?:\/\//i.test(referrer)) {
+    options.referrer = referrer;
+    options.referrerPolicy = "strict-origin-when-cross-origin";
+  }
+  const response = await fetch(url, options);
   if (!response.ok) throw new Error("Erreur HTTP " + response.status + " lors de la lecture de la playlist.");
-  return response.text();
+  return { text: await response.text(), url: response.url || url };
 }
 
 function parseHlsPlaylist(text, baseUrl) {
@@ -49,23 +54,32 @@ function parseHlsPlaylist(text, baseUrl) {
   return { segments };
 }
 
-async function downloadHls(url, filename) {
+async function downloadHls(url, filename, referrer) {
   if (hlsDownloadActive) throw new Error("Un téléchargement HLS est déjà en cours.");
   hlsDownloadActive = true;
   try {
     let playlistUrl = new URL(url);
     if (!["http:", "https:"].includes(playlistUrl.protocol)) throw new Error("Adresse de playlist non valide.");
-    let parsed = parseHlsPlaylist(await fetchHlsText(playlistUrl.href), playlistUrl.href);
+    let playlistResponse = await fetchHlsText(playlistUrl.href, referrer);
+    playlistUrl = new URL(playlistResponse.url);
+    let parsed = parseHlsPlaylist(playlistResponse.text, playlistUrl.href);
     if (parsed.variants) {
       parsed.variants.sort((a, b) => b.bandwidth - a.bandwidth);
       playlistUrl = new URL(parsed.variants[0].url);
-      parsed = parseHlsPlaylist(await fetchHlsText(playlistUrl.href), playlistUrl.href);
+      playlistResponse = await fetchHlsText(playlistUrl.href, referrer);
+      playlistUrl = new URL(playlistResponse.url);
+      parsed = parseHlsPlaylist(playlistResponse.text, playlistUrl.href);
       if (parsed.variants) throw new Error("Playlist HLS imbriquée non prise en charge.");
     }
     const chunks = [];
     const total = parsed.segments.length;
     for (let i = 0; i < total; i++) {
-      const response = await fetch(parsed.segments[i], { credentials: "include", cache: "no-store" });
+      const fetchOptions = { credentials: "include", cache: "no-store" };
+      if (referrer && /^https?:\/\//i.test(referrer)) {
+        fetchOptions.referrer = referrer;
+        fetchOptions.referrerPolicy = "strict-origin-when-cross-origin";
+      }
+      const response = await fetch(parsed.segments[i], fetchOptions);
       if (!response.ok) throw new Error("Échec du segment " + (i + 1) + "/" + total + " (HTTP " + response.status + ").");
       chunks.push(await response.blob());
       if ((i + 1) % 10 === 0 || i + 1 === total) {
@@ -250,7 +264,7 @@ async function cleanupVideo() {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== "offscreen") return false;
   if (message.type === "DOWNLOAD_HLS") {
-    downloadHls(message.url, message.filename)
+    downloadHls(message.url, message.filename, message.referrer)
       .then(result => sendResponse(result))
       .catch(error => {
         report("error", error.message || "Échec de la récupération HLS.");
