@@ -31,10 +31,6 @@ async function startSession(message, mode) {
   try {
     initialState = await chrome.tabs.sendMessage(tab.id, { type: "GET_VIDEO_STATE" });
   } catch (_) {}
-  if (mode === "video" && !initialState?.hasVideo) {
-    throw new Error("Aucune vidéo HTML5 détectée dans cet onglet. Lance la vidéo puis réessaie.");
-  }
-
   await ensureOffscreenDocument();
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
   const filename = (message.filename || "formation").trim().replace(/[\\/:*?"<>|]+/g, "-") || "formation";
