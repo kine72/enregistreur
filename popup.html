@@ -24,6 +24,10 @@
       <h2>Récupération de la source originale</h2>
       <p>Analyse les médias détectables sur la page, sans lancer l’enregistrement.</p>
       <button id="scan-sources" class="scan-button">Analyser les sources</button>
+      <label for="hls-url" class="hls-label">Ou coller directement l’adresse de la playlist HLS (.m3u8)</label>
+      <input id="hls-url" type="url" inputmode="url" placeholder="https://…/hd.m3u8">
+      <button id="download-hls-manual" class="download-manual">Récupérer cette playlist</button>
+      <small class="hls-help">Les playlists HLS VOD non chiffrées avec segments MPEG-TS sont prises en charge. Le fichier obtenu sera au format .ts.</small>
       <div id="source-list" aria-live="polite"></div>
     </section>
     <p class="footnote">La capture concerne uniquement l’onglet Chrome actif. Le son reste audible sur le PC.</p>
