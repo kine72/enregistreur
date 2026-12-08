@@ -1,28 +1,35 @@
 const $ = id => document.getElementById(id);
-const startButton = $("start");
+const audioButton = $("start-audio");
+const videoButton = $("start-video");
 const stopButton = $("stop");
-let currentState = "idle";
 
 const labels = {
-  idle: ["Prêt à enregistrer", "Ouvre une vidéo dans cet onglet, puis démarre une session."],
-  recording: ["Enregistrement en cours", "La vidéo est en lecture. Le son est capturé."],
-  paused: ["En pause", "L’enregistrement reprendra automatiquement avec la vidéo."],
-  exporting: ["Préparation du MP3", "L’encodage est en cours. Ne ferme pas Chrome."],
-  error: ["Une erreur est survenue", "Vérifie que l’onglet contient bien une source audio."]
+  idle: ["Prêt à enregistrer", "Choisis le type de capture à démarrer."],
+  recording: ["Enregistrement en cours", "La capture est active."],
+  paused: ["En pause", "L’enregistrement reprendra avec la lecture de la vidéo."],
+  exporting: ["Finalisation du fichier", "Préparation du téléchargement. Ne ferme pas Chrome."],
+  error: ["Une erreur est survenue", "Vérifie que l’onglet contient bien une vidéo ou une source audio."]
 };
 
 function render(status = {}) {
-  currentState = status.state || "idle";
-  const [title, fallback] = labels[currentState] || labels.idle;
+  const state = status.state || "idle";
+  const [title, fallback] = labels[state] || labels.idle;
   $("status-title").textContent = title;
   $("status-message").textContent = status.message || fallback;
-  $("status-dot").className = "dot " + currentState;
-  $("status-detail").textContent = currentState === "recording" ? "La vidéo pilote l’enregistrement." :
-    currentState === "paused" ? "Aucun son n’est ajouté pendant la pause." :
-    "La lecture et les pauses seront suivies automatiquement.";
-  startButton.disabled = ["recording", "paused", "exporting"].includes(currentState);
-  stopButton.disabled = !["recording", "paused"].includes(currentState);
-  if (status.filename && !$("filename").value) $("filename").value = status.filename;
+  $("status-dot").className = "dot " + state;
+  $("timer").textContent = status.mode === "video" ? "WEBM" : status.mode === "audio" ? "MP3" : "PRÊT";
+  $("status-detail").textContent = status.mode === "video"
+    ? "Image et son capturés ensemble. La pause suit le lecteur vidéo."
+    : status.mode === "audio"
+      ? "Le son de l’onglet est enregistré et reste audible."
+      : "La capture vidéo suit la lecture et les pauses du lecteur Chrome.";
+  const busy = ["recording", "paused", "exporting"].includes(state);
+  audioButton.disabled = busy;
+  videoButton.disabled = busy;
+  stopButton.disabled = !["recording", "paused"].includes(state);
+  stopButton.textContent = status.mode === "video"
+    ? "Arrêter et enregistrer la vidéo"
+    : "Arrêter et enregistrer le MP3";
 }
 
 async function refresh() {
@@ -30,14 +37,15 @@ async function refresh() {
   render(status);
 }
 
-startButton.addEventListener("click", async () => {
+async function start(mode) {
   $("error").textContent = "";
-  startButton.disabled = true;
+  audioButton.disabled = true;
+  videoButton.disabled = true;
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) throw new Error("Aucun onglet actif.");
     const result = await chrome.runtime.sendMessage({
-      type: "START_SESSION",
+      type: mode === "video" ? "START_VIDEO_SESSION" : "START_SESSION",
       tabId: tab.id,
       filename: $("filename").value || "formation"
     });
@@ -45,9 +53,13 @@ startButton.addEventListener("click", async () => {
     await refresh();
   } catch (error) {
     $("error").textContent = error.message || String(error);
-    startButton.disabled = false;
+    audioButton.disabled = false;
+    videoButton.disabled = false;
   }
-});
+}
+
+audioButton.addEventListener("click", () => start("audio"));
+videoButton.addEventListener("click", () => start("video"));
 
 stopButton.addEventListener("click", async () => {
   $("error").textContent = "";
@@ -66,7 +78,3 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.status) render(changes.status.newValue);
 });
 refresh().catch(() => {});
-
-$("open-transcriber").addEventListener("click", () => {
-  chrome.tabs.create({ url: chrome.runtime.getURL("transcribe.html") });
-});
