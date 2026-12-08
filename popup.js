@@ -120,7 +120,7 @@ scanButton.addEventListener("click", async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) throw new Error("Aucun onglet actif.");
     const result = await chrome.tabs.sendMessage(tab.id, { type: "SCAN_MEDIA_SOURCES" });
-    showSources(result?.sources || []);
+    showSources(result?.sources || [], tab);
   } catch (error) {
     sourceList.textContent = "Impossible d’analyser cette page. Recharge l’onglet puis réessaie.";
     $("error").textContent = error.message || String(error);
