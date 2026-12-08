@@ -60,6 +60,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "DOWNLOAD_HLS_SOURCE") {
+    (async () => {
+      if (!activeSession && message.url) {
+        await ensureOffscreenDocument();
+      }
+      const result = await sendToOffscreen({
+        type: "DOWNLOAD_HLS",
+        url: message.url,
+        filename: message.filename || "formation"
+      });
+      if (!result?.ok) throw new Error(result?.error || "Récupération HLS impossible.");
+      sendResponse({ ok: true });
+    })().catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
+    return true;
+  }
+
   if (message.type === "DOWNLOAD_MEDIA_SOURCE") {
     (async () => {
       const url = new URL(message.url);
