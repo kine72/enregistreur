@@ -5,6 +5,7 @@ const stopButton = $("stop");
 const scanButton = $("scan-sources");
 const sourceList = $("source-list");
 const manualHlsButton = $("download-hls-manual");
+const manualHlsAudioButton = $("download-hls-audio");
 
 const labels = {
   idle: ["Prêt à enregistrer", "Choisis le type de capture à démarrer."],
@@ -31,6 +32,7 @@ function render(status = {}) {
   videoButton.disabled = busy;
   scanButton.disabled = busy;
   manualHlsButton.disabled = busy;
+  manualHlsAudioButton.disabled = busy;
   stopButton.disabled = !["recording", "paused"].includes(state);
   stopButton.textContent = status.mode === "video" ? "Arrêter et enregistrer la vidéo" : "Arrêter et enregistrer le MP3";
 }
@@ -143,6 +145,39 @@ manualHlsButton.addEventListener("click", async () => {
     $("error").textContent = error.message || String(error);
     manualHlsButton.disabled = false;
     manualHlsButton.textContent = "Réessayer";
+  }
+});
+
+
+manualHlsAudioButton.addEventListener("click", async () => {
+  $("error").textContent = "";
+  const rawUrl = $("hls-url").value.trim();
+  let playlistUrl;
+  try {
+    playlistUrl = new URL(rawUrl);
+    if (!["http:", "https:"].includes(playlistUrl.protocol) || !/\.m3u8$/i.test(playlistUrl.pathname)) {
+      throw new Error("Colle une adresse HTTP(S) qui se termine par .m3u8.");
+    }
+  } catch (error) {
+    $("error").textContent = error.message || "Adresse de playlist invalide.";
+    return;
+  }
+  manualHlsAudioButton.disabled = true;
+  manualHlsAudioButton.textContent = "Extraction audio en cours…";
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const result = await chrome.runtime.sendMessage({
+      type: "DOWNLOAD_HLS_AUDIO_SOURCE",
+      url: playlistUrl.href,
+      referrer: tab?.url,
+      filename: $("filename").value.trim() || playlistUrl.pathname.split("/").pop().replace(/\.m3u8$/i, "") || "formation"
+    });
+    if (!result?.ok) throw new Error(result?.error || "Extraction audio impossible.");
+    manualHlsAudioButton.textContent = "Audio extrait";
+  } catch (error) {
+    $("error").textContent = error.message || String(error);
+    manualHlsAudioButton.disabled = false;
+    manualHlsAudioButton.textContent = "Réessayer l’extraction audio";
   }
 });
 
