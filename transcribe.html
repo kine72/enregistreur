@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transcription en Markdown</title>
+  <link rel="stylesheet" href="popup.css">
+  <style>
+    body { width: min(680px, 100%); margin: 0 auto; background:#f5f6f8; }
+    .app { padding:24px; }
+    .panel { background:white; border:1px solid #e1e5eb; border-radius:12px; padding:18px; margin:14px 0; }
+    .panel p { color:#687386; font-size:13px; line-height:1.5; }
+    input[type=file] { margin:8px 0 16px; }
+    .progress { white-space:pre-wrap; color:#536dfe; font-size:13px; }
+    .result { width:100%; min-height:220px; margin-top:12px; padding:12px; border:1px solid #d8dce4; border-radius:9px; font:12px/1.5 monospace; }
+    .download { margin-top:10px; background:#172033; color:white; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header><div class="logo">✎</div><div><h1>Transcription</h1><p>Audio de formation vers Markdown</p></div></header>
+    <section class="panel">
+      <label for="audio">Fichier audio MP3</label>
+      <input id="audio" type="file" accept=".mp3,audio/mpeg,audio/*">
+      <label for="api-key">Clé API OpenAI</label>
+      <input id="api-key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false">
+      <p>La clé est utilisée uniquement dans cette page et n’est pas enregistrée par l’extension. L’audio est envoyé à l’API OpenAI pour transcription. Taille maximale acceptée : 25 Mo.</p>
+      <button id="transcribe" class="primary">Transcrire en français</button>
+      <p id="progress" class="progress" role="status"></p>
+      <p id="error" class="error" role="alert"></p>
+    </section>
+    <section class="panel" id="result-panel" hidden>
+      <label for="markdown">Aperçu du fichier Markdown</label>
+      <textarea id="markdown" class="result" spellcheck="false"></textarea>
+      <button id="download" class="download">Télécharger le fichier .md</button>
+    </section>
+  </main>
+  <script src="transcribe.js"></script>
+</body>
+</html>
