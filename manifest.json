@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Enregistreur de formation",
-  "description": "Enregistre le son d'un onglet Chrome en suivant automatiquement la lecture et la pause des vidéos, puis exporte en MP3.",
-  "version": "1.0.0",
+  "description": "Enregistre le son d’un onglet Chrome en MP3 et permet de le transcrire en Markdown.",
+  "version": "1.1.0",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
@@ -12,7 +12,8 @@
     "downloads"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "<all_urls>",
+    "https://api.openai.com/*"
   ],
   "background": {
     "service_worker": "background.js"
