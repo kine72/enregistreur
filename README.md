@@ -35,3 +35,14 @@ Après chaque mise à jour du dépôt, retourner dans `chrome://extensions` et c
 ## Bibliothèque tierce
 
 L’encodage MP3 utilise [LAMEjs](https://github.com/zhuker/lamejs). Voir `vendor/LAME-NOTICE.txt` pour les informations de licence et d’attribution.
+
+## Transcription en Markdown (version 1.1.0)
+
+1. Exporte d’abord ton enregistrement en MP3.
+2. Ouvre l’extension puis **Transcrire un MP3 en Markdown**.
+3. Sélectionne le MP3 et saisis une clé API OpenAI.
+4. Clique sur **Transcrire en français**, relis le résultat puis télécharge le fichier `.md`.
+
+La transcription utilise le modèle `gpt-transcribe` via l’API OpenAI. La clé API n’est pas sauvegardée par l’extension. Le fichier audio est envoyé à OpenAI. La limite actuelle de l’API est de 25 Mo par fichier ; les fichiers plus volumineux doivent être découpés avant l’envoi. La sortie Markdown contient la transcription intégrale et des consignes pour demander ensuite à une IA de la transformer en fiche de cours structurée.
+
+Une clé API OpenAI est distincte d’un abonnement ChatGPT et son utilisation peut être facturée selon les tarifs API.
