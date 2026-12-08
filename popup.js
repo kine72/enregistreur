@@ -90,6 +90,7 @@ function showSources(sources) {
           const result = await chrome.runtime.sendMessage({
             type: "DOWNLOAD_MEDIA_SOURCE",
             url: source.url,
+            referrer: tab.url,
             filename: source.name
           });
           if (!result?.ok) throw new Error(result?.error || "Téléchargement impossible.");
