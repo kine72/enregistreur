@@ -43,12 +43,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         tabId: tab.id,
         filename: (message.filename || "formation").trim().replace(/[\\/:*?"<>|]+/g, "-") || "formation"
       };
-      await setStatus({ state: initialState.hasVideo && !initialState.playing ? "paused" : "recording", filename: activeSession.filename, message: "Session démarrée." });
-      await sendToOffscreen({
+      const result = await sendToOffscreen({
         type: "START_CAPTURE",
         streamId,
         initialState,
         filename: activeSession.filename
+      });
+      if (!result?.ok) throw new Error(result?.error || "La capture audio n’a pas pu démarrer.");
+      await setStatus({
+        state: initialState.hasVideo && !initialState.playing ? "paused" : "recording",
+        filename: activeSession.filename,
+        message: "Session démarrée."
       });
       sendResponse({ ok: true });
     })().catch(async error => {
