@@ -2,6 +2,7 @@ let audioContext;
 let stream;
 let source;
 let processor;
+let silentMonitor;
 let encoder;
 let mp3Chunks = [];
 let recordingActive = false;
@@ -60,8 +61,15 @@ async function startCapture(streamId, initialState, filename) {
     }
   };
 
+  // Le son original est envoyé directement aux haut-parleurs.
+  // Le ScriptProcessor travaille sur une branche séparée et silencieuse,
+  // afin que l'encodage ne puisse pas couper ou altérer l'écoute.
+  source.connect(audioContext.destination);
+  silentMonitor = audioContext.createGain();
+  silentMonitor.gain.value = 0;
   source.connect(processor);
-  processor.connect(audioContext.destination);
+  processor.connect(silentMonitor);
+  silentMonitor.connect(audioContext.destination);
 
   recordingActive = !(initialState?.hasVideo && !initialState.playing);
   report(recordingActive ? "recording" : "paused", recordingActive ? "Enregistrement en cours." : "En attente de la lecture vidéo.");
@@ -104,6 +112,10 @@ async function cleanup() {
   if (source) {
     source.disconnect();
     source = null;
+  }
+  if (silentMonitor) {
+    silentMonitor.disconnect();
+    silentMonitor = null;
   }
   if (stream) {
     stream.getTracks().forEach(track => track.stop());
