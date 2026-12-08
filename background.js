@@ -87,7 +87,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "ENCODED_AUDIO") {
-    pendingExport = { blob: message.blob, filename: message.filename || activeSession?.filename || "formation" };
+    pendingExport = { blobUrl: message.blobUrl, filename: message.filename || activeSession?.filename || "formation" };
     activeSession = null;
     setStatus({ state: "exporting", message: "Conversion MP3 terminée. Préparation du téléchargement…" });
     chrome.tabs.create({ url: chrome.runtime.getURL("save.html"), active: true });
@@ -98,6 +98,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse(pendingExport);
     pendingExport = null;
     return true;
+  }
+
+  if (message.type === "DOWNLOAD_STARTED") {
+    if (message.blobUrl) sendToOffscreen({ type: "REVOKE_BLOB_URL", url: message.blobUrl }).catch(() => {});
+    setStatus({ state: "idle", message: "Fichier MP3 prêt. Téléchargement lancé." });
+    return false;
   }
 
   if (message.type === "GET_STATUS") {
