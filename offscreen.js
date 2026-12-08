@@ -27,18 +27,25 @@ async function fetchHlsText(url, referrer) {
 function getHlsSigningContext(rawUrl) {
   const playlistUrl = new URL(rawUrl);
   const signedNames = ["URLPrefix", "Expires", "KeyName", "Signature"];
-  const signedParams = new URLSearchParams();
+  const rawQuery = (rawUrl.split("#", 1)[0].split("?", 2)[1] || "");
+  const rawSignedParts = rawQuery.split("&").filter(part => {
+    const rawName = part.split("=", 1)[0];
+    let name;
+    try { name = decodeURIComponent(rawName.replace(/\\+/g, " ")); }
+    catch { name = rawName; }
+    return signedNames.includes(name);
+  });
+  const signedParams = new URLSearchParams(playlistUrl.search);
+  const signedValues = {};
   for (const name of signedNames) {
-    const value = playlistUrl.searchParams.get(name);
-    if (value) signedParams.set(name, value);
+    signedValues[name] = signedParams.get(name);
   }
-
+  const encodedPrefix = signedValues.URLPrefix;
   let prefixUrl = null;
-  const encodedPrefix = signedParams.get("URLPrefix");
   if (encodedPrefix) {
     let decodedPrefix;
     try {
-      decodedPrefix = atob(encodedPrefix);
+      decodedPrefix = atob(encodedPrefix.replace(/-/g, "+").replace(/_/g, "/"));
     } catch {
       throw new Error("Le préfixe de signature HLS est invalide.");
     }
@@ -50,8 +57,11 @@ function getHlsSigningContext(rawUrl) {
       throw new Error("Le préfixe signé HLS ne correspond pas au domaine de la playlist.");
     }
   }
-
-  return { prefixUrl, signedParams };
+  if (rawSignedParts.length !== signedNames.length ||
+      signedNames.some(name => !signedValues[name])) {
+    throw new Error("Les paramètres de signature HLS sont incomplets.");
+  }
+  return { prefixUrl, rawSignedQuery: rawSignedParts.join("&"), signedNames };
 }
 
 function addHlsSignature(url, signingContext) {
@@ -61,10 +71,9 @@ function addHlsSignature(url, signingContext) {
        !result.pathname.startsWith(signingContext.prefixUrl.pathname))) {
     throw new Error("Un segment HLS sort du chemin autorisé par la signature. Téléchargement interrompu.");
   }
-  for (const [name, value] of signingContext.signedParams) {
-    if (!result.searchParams.has(name)) result.searchParams.set(name, value);
-  }
-  return result.href;
+  for (const name of signingContext.signedNames) result.searchParams.delete(name);
+  const unsignedUrl = result.href;
+  return unsignedUrl + (result.search ? "&" : "?") + signingContext.rawSignedQuery;
 }
 
 function parseHlsPlaylist(text, baseUrl, signingContext) {
