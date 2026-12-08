@@ -60,13 +60,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === "DOWNLOAD_HLS_SOURCE") {
+  if (message.type === "DOWNLOAD_HLS_SOURCE" || message.type === "DOWNLOAD_HLS_AUDIO_SOURCE") {
     (async () => {
       if (!activeSession && message.url) {
         await ensureOffscreenDocument();
       }
       const result = await sendToOffscreen({
-        type: "DOWNLOAD_HLS",
+        type: message.type === "DOWNLOAD_HLS_AUDIO_SOURCE" ? "DOWNLOAD_HLS_AUDIO" : "DOWNLOAD_HLS",
         url: message.url,
         referrer: message.referrer,
         filename: message.filename || "formation"
@@ -117,18 +117,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  if (message.type === "ENCODED_AUDIO" || message.type === "ENCODED_VIDEO" || message.type === "ENCODED_HLS") {
+  if (message.type === "ENCODED_AUDIO" || message.type === "ENCODED_VIDEO" || message.type === "ENCODED_HLS" || message.type === "ENCODED_HLS_AUDIO") {
     const isVideo = message.type === "ENCODED_VIDEO";
     const isHls = message.type === "ENCODED_HLS";
+    const isHlsAudio = message.type === "ENCODED_HLS_AUDIO";
     pendingExport = {
       blobUrl: message.blobUrl,
       filename: message.filename || activeSession?.filename || "formation",
-      format: isVideo ? "webm" : isHls ? "ts" : "mp3"
+      format: isVideo ? "webm" : isHls ? "ts" : isHlsAudio ? "aac" : "mp3"
     };
     activeSession = null;
     setStatus({
-      state: "exporting", mode: isVideo ? "video" : isHls ? "hls" : "audio",
-      message: isHls ? "Flux HLS récupéré. Préparation du fichier vidéo…" : isVideo ? "Vidéo finalisée. Préparation du téléchargement…" : "MP3 finalisé. Préparation du téléchargement…"
+      state: "exporting", mode: isVideo ? "video" : isHls ? "hls" : isHlsAudio ? "hls-audio" : "audio",
+      message: isHls ? "Flux HLS récupéré. Préparation du fichier vidéo…" : isHlsAudio ? "Piste AAC extraite. Préparation du téléchargement…" : isVideo ? "Vidéo finalisée. Préparation du téléchargement…" : "MP3 finalisé. Préparation du téléchargement…"
     });
     chrome.tabs.create({ url: chrome.runtime.getURL("save.html"), active: true });
     return false;
