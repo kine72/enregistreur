@@ -2,6 +2,18 @@
 
 Extension Chrome Manifest V3 qui enregistre le son ou l’image et le son d’un onglet Chrome. La capture n’utilise pas le microphone.
 
+## Récupération de la source originale (première version)
+
+Le bouton **Analyser les sources** inspecte les éléments audio/vidéo et les ressources réseau visibles par la page.
+
+- Les fichiers directs (MP4, WebM, MP3, M4A, etc.) peuvent être téléchargés depuis la liste.
+- Les manifestes HLS (.m3u8) et DASH (.mpd) sont détectés et signalés, mais leur assemblage n’est pas encore pris en charge dans cette version.
+- Les flux utilisant des URL blob:, Media Source Extensions, des segments masqués, des cookies ou des signatures spécifiques peuvent ne pas être récupérables par cette méthode.
+- Aucun contournement DRM n’est effectué.
+- Si aucune source directe exploitable n’est trouvée, utiliser la capture audio ou vidéo habituelle.
+
+La détection n’est pas une garantie que le serveur autorisera le téléchargement. Le lien peut expirer ou exiger un contexte de session que Chrome ne transmet pas au téléchargement.
+
 ## Enregistrement audio
 
 1. Ouvrir la vidéo ou la source audio dans Chrome.
