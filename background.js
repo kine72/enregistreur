@@ -28,20 +28,16 @@ async function startSession(message, mode) {
   if (activeSession) throw new Error("Une session est déjà en cours.");
   const tab = await chrome.tabs.get(message.tabId);
   let initialState = { hasVideo: false, playing: true, ended: false };
-  try {
-    initialState = await chrome.tabs.sendMessage(tab.id, { type: "GET_VIDEO_STATE" });
-  } catch (_) {}
+  try { initialState = await chrome.tabs.sendMessage(tab.id, { type: "GET_VIDEO_STATE" }); } catch (_) {}
   await ensureOffscreenDocument();
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
   const filename = (message.filename || "formation").trim().replace(/[\\/:*?"<>|]+/g, "-") || "formation";
   activeSession = { tabId: tab.id, filename, mode };
-
   const result = await sendToOffscreen({
     type: mode === "video" ? "START_VIDEO_CAPTURE" : "START_CAPTURE",
     streamId, initialState, filename
   });
   if (!result?.ok) throw new Error(result?.error || "La capture n’a pas pu démarrer.");
-
   await setStatus({
     state: initialState.hasVideo && !initialState.playing ? "paused" : "recording",
     mode, filename,
@@ -61,6 +57,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await setStatus({ state: "idle", mode: null, message: error.message || "Impossible de démarrer la capture." });
         sendResponse({ ok: false, error: error.message || String(error) });
       });
+    return true;
+  }
+
+  if (message.type === "DOWNLOAD_MEDIA_SOURCE") {
+    (async () => {
+      const url = new URL(message.url);
+      if (!["http:", "https:"].includes(url.protocol) || !/\.(mp4|m4v|webm|mov|mp3|m4a|aac|wav|ogg|oga|flac)$/i.test(url.pathname)) {
+        throw new Error("Cette source n’est pas un fichier média direct pris en charge.");
+      }
+      const filename = (message.filename || url.pathname.split("/").pop() || "media")
+        .replace(/[\\/:*?"<>|]+/g, "-").slice(0, 150);
+      const downloadId = await chrome.downloads.download({
+        url: url.href,
+        filename: "Enregistrements/" + filename,
+        conflictAction: "uniquify",
+        saveAs: true
+      });
+      sendResponse({ ok: true, downloadId });
+    })().catch(error => sendResponse({ ok: false, error: error.message || String(error) }));
     return true;
   }
 
