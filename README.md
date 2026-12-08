@@ -9,7 +9,8 @@ Le bouton **Analyser les sources** inspecte les éléments audio/vidéo et les r
 - Les fichiers directs (MP4, WebM, MP3, M4A, etc.) peuvent être téléchargés depuis la liste.
 - Les playlists HLS VOD complètes non chiffrées, terminées par `#EXT-X-ENDLIST` et contenant des segments MPEG-TS (`.ts`), peuvent être récupérées directement sans lire la vidéo en temps réel. Les segments sont assemblés dans l’ordre en un fichier `.ts`.
 - Les flux utilisant des URL blob:, Media Source Extensions, des segments masqués, des cookies ou des signatures spécifiques peuvent ne pas être récupérables par cette méthode.
-- Les playlists HLS chiffrées (`#EXT-X-KEY`), les segments fMP4 (`#EXT-X-MAP`), les flux DASH et les contenus protégés par DRM ne sont pas pris en charge. Aucun contournement DRM n’est effectué.\n- Le téléchargement dépend de l’accès du navigateur aux playlists et aux segments (session, cookies, URL signées et règles du serveur).
+- Les playlists HLS chiffrées (`#EXT-X-KEY`), les segments fMP4 (`#EXT-X-MAP`), les flux DASH et les contenus protégés par DRM ne sont pas pris en charge. Aucun contournement DRM n’est effectué.
+- Le téléchargement dépend de l’accès du navigateur aux playlists et aux segments (session, cookies, URL signées et règles du serveur).
 - Si aucune source directe exploitable n’est trouvée, utiliser la capture audio ou vidéo habituelle.
 
 La détection n’est pas une garantie que le serveur autorisera le téléchargement. Le fichier HLS assemblé est exporté en MPEG-TS (`.ts`) pour éviter une conversion hasardeuse ; il peut être lu avec VLC. Le lien peut expirer ou exiger un contexte de session que Chrome ne transmet pas au téléchargement.
