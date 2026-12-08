@@ -2,7 +2,7 @@
 
 Extension Chrome Manifest V3 qui enregistre le son ou l’image et le son d’un onglet Chrome. La capture n’utilise pas le microphone.
 
-## Récupération des sources originales (version expérimentale 1.5.0)
+## Récupération des sources originales (version expérimentale 1.6.0)
 
 Le bouton **Analyser les sources** inspecte les éléments audio/vidéo et les ressources réseau visibles par la page.
 
@@ -13,7 +13,7 @@ Le bouton **Analyser les sources** inspecte les éléments audio/vidéo et les r
 - Le téléchargement dépend de l’accès du navigateur aux playlists et aux segments (session, cookies, URL signées et règles du serveur).
 - Si aucune source directe exploitable n’est trouvée, utiliser la capture audio ou vidéo habituelle.
 
-La détection n’est pas une garantie que le serveur autorisera le téléchargement. Le fichier HLS assemblé est exporté en MPEG-TS (`.ts`) pour éviter une conversion hasardeuse ; il peut être lu avec VLC. Le lien peut expirer ou exiger un contexte de session que Chrome ne transmet pas au téléchargement.
+La détection n’est pas une garantie que le serveur autorisera le téléchargement. Le flux vidéo HLS assemblé est exporté en MPEG-TS (`.ts`). Pour les flux MPEG-TS contenant une piste AAC ADTS non chiffrée, le bouton « Extraire l’audio (.aac) » démultiplexe la piste audio et l’exporte en AAC sans réencodage. La sortie audio est donc un fichier `.aac`, pas un MP3. Le lien peut expirer ou exiger un contexte de session que Chrome ne transmet pas au téléchargement.
 
 ## Enregistrement audio
 
