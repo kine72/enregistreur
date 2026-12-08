@@ -20,11 +20,9 @@
   <main class="app">
     <header><div class="logo">✎</div><div><h1>Transcription</h1><p>Audio de formation vers Markdown</p></div></header>
     <section class="panel">
-      <label for="audio">Fichier audio MP3</label>
-      <input id="audio" type="file" accept=".mp3,audio/mpeg,audio/*">
-      <label for="api-key">Clé API OpenAI</label>
-      <input id="api-key" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false">
-      <p>La clé est utilisée uniquement dans cette page et n’est pas enregistrée par l’extension. L’audio est envoyé à l’API OpenAI pour transcription. Taille maximale acceptée : 25 Mo.</p>
+      <label for="audio">Fichier audio (MP3, WAV, M4A…)</label>
+      <input id="audio" type="file" accept="audio/*,.mp3,.m4a,.wav,.webm">
+      <p><strong>Transcription locale :</strong> le fichier audio est traité par ton PC et n’est envoyé à aucun service en ligne. Aucun compte ni aucune clé API ne sont nécessaires. Au premier lancement, le modèle de reconnaissance vocale doit être téléchargé (environ 500 Mo).</p>
       <button id="transcribe" class="primary">Transcrire en français</button>
       <p id="progress" class="progress" role="status"></p>
       <p id="error" class="error" role="alert"></p>
