@@ -126,8 +126,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     };
     activeSession = null;
     setStatus({
-      state: "exporting", mode: isVideo ? "video" : "audio",
-      message: isVideo ? "Vidéo finalisée. Préparation du téléchargement…" : "MP3 finalisé. Préparation du téléchargement…"
+      state: "exporting", mode: isVideo ? "video" : isHls ? "hls" : "audio",
+      message: isHls ? "Flux HLS récupéré. Préparation du fichier vidéo…" : isVideo ? "Vidéo finalisée. Préparation du téléchargement…" : "MP3 finalisé. Préparation du téléchargement…"
     });
     chrome.tabs.create({ url: chrome.runtime.getURL("save.html"), active: true });
     return false;
