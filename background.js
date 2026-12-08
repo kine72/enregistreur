@@ -68,6 +68,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const result = await sendToOffscreen({
         type: "DOWNLOAD_HLS",
         url: message.url,
+        referrer: message.referrer,
         filename: message.filename || "formation"
       });
       if (!result?.ok) throw new Error(result?.error || "Récupération HLS impossible.");
