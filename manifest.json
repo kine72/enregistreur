@@ -1,37 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Enregistreur de formation",
-  "description": "Enregistre le son d’un onglet Chrome en MP3 et permet de le transcrire localement en Markdown.",
-  "version": "1.2.0",
+  "description": "Enregistre l’audio ou la vidéo d’un onglet Chrome.",
+  "version": "1.3.0",
   "minimum_chrome_version": "116",
-  "permissions": [
-    "activeTab",
-    "tabCapture",
-    "offscreen",
-    "storage",
-    "downloads"
-  ],
-  "host_permissions": [
-    "<all_urls>",
-    "http://127.0.0.1:8765/*"
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
-  "action": {
-    "default_title": "Enregistreur de formation",
-    "default_popup": "popup.html"
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle",
-      "all_frames": false
-    }
-  ]
+  "permissions": ["activeTab", "tabCapture", "offscreen", "storage", "downloads"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Enregistreur de formation", "default_popup": "popup.html" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false }]
 }
