@@ -24,7 +24,50 @@ async function fetchHlsText(url, referrer) {
   return { text: await response.text(), url: response.url || url };
 }
 
-function parseHlsPlaylist(text, baseUrl) {
+function getHlsSigningContext(rawUrl) {
+  const playlistUrl = new URL(rawUrl);
+  const signedNames = ["URLPrefix", "Expires", "KeyName", "Signature"];
+  const signedParams = new URLSearchParams();
+  for (const name of signedNames) {
+    const value = playlistUrl.searchParams.get(name);
+    if (value) signedParams.set(name, value);
+  }
+
+  let prefixUrl = null;
+  const encodedPrefix = signedParams.get("URLPrefix");
+  if (encodedPrefix) {
+    let decodedPrefix;
+    try {
+      decodedPrefix = atob(encodedPrefix);
+    } catch {
+      throw new Error("Le préfixe de signature HLS est invalide.");
+    }
+    prefixUrl = new URL(decodedPrefix);
+    if (!["http:", "https:"].includes(prefixUrl.protocol) ||
+        prefixUrl.origin !== playlistUrl.origin ||
+        !prefixUrl.pathname.endsWith("/") ||
+        prefixUrl.username || prefixUrl.password) {
+      throw new Error("Le préfixe signé HLS ne correspond pas au domaine de la playlist.");
+    }
+  }
+
+  return { prefixUrl, signedParams };
+}
+
+function addHlsSignature(url, signingContext) {
+  const result = new URL(url);
+  if (signingContext.prefixUrl &&
+      (result.origin !== signingContext.prefixUrl.origin ||
+       !result.pathname.startsWith(signingContext.prefixUrl.pathname))) {
+    throw new Error("Un segment HLS sort du chemin autorisé par la signature. Téléchargement interrompu.");
+  }
+  for (const [name, value] of signingContext.signedParams) {
+    if (!result.searchParams.has(name)) result.searchParams.set(name, value);
+  }
+  return result.href;
+}
+
+function parseHlsPlaylist(text, baseUrl, signingContext) {
   if (!text.trimStart().startsWith("#EXTM3U")) throw new Error("La réponse reçue n’est pas une playlist HLS valide.");
   if (/#EXT-X-(?:SESSION-)?KEY\s*:/i.test(text)) throw new Error("Playlist chiffrée détectée. La récupération automatique des flux protégés n’est pas prise en charge.");
   if (/#EXT-X-MAP\s*:/i.test(text)) throw new Error("Playlist HLS fMP4 détectée. Cette première version prend en charge les segments MPEG-TS uniquement.");
@@ -36,7 +79,8 @@ function parseHlsPlaylist(text, baseUrl) {
       const match = line.match(/BANDWIDTH=(\d+)/i);
       pendingBandwidth = match ? Number(match[1]) : 0;
     } else if (pendingBandwidth && !line.startsWith("#")) {
-      variants.push({ url: new URL(line, baseUrl).href, bandwidth: pendingBandwidth });
+      const variant = new URL(line, baseUrl);
+      variants.push({ url: addHlsSignature(variant.href, signingContext), bandwidth: pendingBandwidth });
       pendingBandwidth = 0;
     }
   }
@@ -45,9 +89,11 @@ function parseHlsPlaylist(text, baseUrl) {
   const segments = [];
   for (const line of lines) {
     if (line.startsWith("#")) continue;
-    const url = new URL(line, baseUrl);
-    if (!["http:", "https:"].includes(url.protocol)) throw new Error("URL de segment non prise en charge.");
-    segments.push(url.href);
+    const segment = signingContext.prefixUrl
+      ? new URL(line, signingContext.prefixUrl)
+      : new URL(line, baseUrl);
+    if (!["http:", "https:"].includes(segment.protocol)) throw new Error("URL de segment non prise en charge.");
+    segments.push(addHlsSignature(segment.href, signingContext));
   }
   if (!segments.length) throw new Error("Aucun segment vidéo trouvé dans la playlist.");
   if (segments.length > 3000) throw new Error("La playlist contient trop de segments pour cette première version.");
@@ -60,15 +106,17 @@ async function downloadHls(url, filename, referrer) {
   try {
     let playlistUrl = new URL(url);
     if (!["http:", "https:"].includes(playlistUrl.protocol)) throw new Error("Adresse de playlist non valide.");
+    let signingContext = getHlsSigningContext(playlistUrl.href);
     let playlistResponse = await fetchHlsText(playlistUrl.href, referrer);
     playlistUrl = new URL(playlistResponse.url);
-    let parsed = parseHlsPlaylist(playlistResponse.text, playlistUrl.href);
+    let parsed = parseHlsPlaylist(playlistResponse.text, playlistUrl.href, signingContext);
     if (parsed.variants) {
       parsed.variants.sort((a, b) => b.bandwidth - a.bandwidth);
       playlistUrl = new URL(parsed.variants[0].url);
+      signingContext = getHlsSigningContext(playlistUrl.href);
       playlistResponse = await fetchHlsText(playlistUrl.href, referrer);
       playlistUrl = new URL(playlistResponse.url);
-      parsed = parseHlsPlaylist(playlistResponse.text, playlistUrl.href);
+      parsed = parseHlsPlaylist(playlistResponse.text, playlistUrl.href, signingContext);
       if (parsed.variants) throw new Error("Playlist HLS imbriquée non prise en charge.");
     }
     const chunks = [];
@@ -103,7 +151,6 @@ async function downloadHls(url, filename, referrer) {
     hlsDownloadActive = false;
   }
 }
-
 
 function report(state, message) {
   chrome.runtime.sendMessage({
