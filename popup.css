@@ -37,3 +37,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .source-note { max-width: 100px; text-align: right; line-height: 1.3; }
 .footnote { margin: 13px 0 0; color: #818a99; font-size: 10px; text-align: center; }
 .error { margin: 8px 0 0; color: #c62828; font-size: 11px; line-height: 1.4; }
+.hls-label { margin-top: 12px; }
+#hls-url { font-size: 11px; }
+.download-manual { margin-top: 7px; background: #3158d5; color: #fff; }
+.hls-help { display: block; margin-top: 7px; line-height: 1.4; }
