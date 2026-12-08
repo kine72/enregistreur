@@ -4,6 +4,7 @@ const videoButton = $("start-video");
 const stopButton = $("stop");
 const scanButton = $("scan-sources");
 const sourceList = $("source-list");
+const manualHlsButton = $("download-hls-manual");
 
 const labels = {
   idle: ["Prêt à enregistrer", "Choisis le type de capture à démarrer."],
@@ -29,6 +30,7 @@ function render(status = {}) {
   audioButton.disabled = busy;
   videoButton.disabled = busy;
   scanButton.disabled = busy;
+  manualHlsButton.disabled = busy;
   stopButton.disabled = !["recording", "paused"].includes(state);
   stopButton.textContent = status.mode === "video" ? "Arrêter et enregistrer la vidéo" : "Arrêter et enregistrer le MP3";
 }
@@ -111,6 +113,38 @@ function showSources(sources, sourceTab) {
     sourceList.append(item);
   }
 }
+
+manualHlsButton.addEventListener("click", async () => {
+  $("error").textContent = "";
+  const rawUrl = $("hls-url").value.trim();
+  let playlistUrl;
+  try {
+    playlistUrl = new URL(rawUrl);
+    if (!["http:", "https:"].includes(playlistUrl.protocol) || !/\.m3u8$/i.test(playlistUrl.pathname)) {
+      throw new Error("Colle une adresse HTTP(S) qui se termine par .m3u8.");
+    }
+  } catch (error) {
+    $("error").textContent = error.message || "Adresse de playlist invalide.";
+    return;
+  }
+  manualHlsButton.disabled = true;
+  manualHlsButton.textContent = "Récupération en cours…";
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const result = await chrome.runtime.sendMessage({
+      type: "DOWNLOAD_HLS_SOURCE",
+      url: playlistUrl.href,
+      referrer: tab?.url,
+      filename: playlistUrl.pathname.split("/").pop().replace(/\.m3u8$/i, "") || "formation"
+    });
+    if (!result?.ok) throw new Error(result?.error || "Récupération HLS impossible.");
+    manualHlsButton.textContent = "Téléchargement préparé";
+  } catch (error) {
+    $("error").textContent = error.message || String(error);
+    manualHlsButton.disabled = false;
+    manualHlsButton.textContent = "Réessayer";
+  }
+});
 
 scanButton.addEventListener("click", async () => {
   $("error").textContent = "";
