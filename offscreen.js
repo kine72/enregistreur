@@ -23,8 +23,7 @@ function parseHlsPlaylist(text, baseUrl) {
   if (!text.trimStart().startsWith("#EXTM3U")) throw new Error("La réponse reçue n’est pas une playlist HLS valide.");
   if (/#EXT-X-(?:SESSION-)?KEY\s*:/i.test(text)) throw new Error("Playlist chiffrée détectée. La récupération automatique des flux protégés n’est pas prise en charge.");
   if (/#EXT-X-MAP\s*:/i.test(text)) throw new Error("Playlist HLS fMP4 détectée. Cette première version prend en charge les segments MPEG-TS uniquement.");
-  const lines = text.split(/\r?
-/).map(line => line.trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const variants = [];
   let pendingBandwidth = 0;
   for (const line of lines) {
