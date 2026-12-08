@@ -59,7 +59,7 @@ async function start(mode) {
   }
 }
 
-function showSources(sources) {
+function showSources(sources, sourceTab) {
   sourceList.replaceChildren();
   if (!sources.length) {
     const empty = document.createElement("p");
@@ -79,19 +79,19 @@ function showSources(sources) {
     type.textContent = source.kind === "file" ? "Fichier média direct" : source.kind === "hls" ? "Flux HLS détecté (.m3u8)" : "Flux DASH détecté (.mpd)";
     info.append(name, type);
     item.append(info);
-    if (source.downloadable) {
+    if (source.downloadable || source.kind === "hls") {
       const button = document.createElement("button");
       button.className = "download-source";
-      button.textContent = "Télécharger";
+      button.textContent = source.kind === "hls" ? "Récupérer la vidéo" : "Télécharger";
       button.addEventListener("click", async () => {
         button.disabled = true;
-        button.textContent = "Préparation…";
+        button.textContent = source.kind === "hls" ? "Récupération…" : "Préparation…";
         try {
           const result = await chrome.runtime.sendMessage({
-            type: "DOWNLOAD_MEDIA_SOURCE",
+            type: source.kind === "hls" ? "DOWNLOAD_HLS_SOURCE" : "DOWNLOAD_MEDIA_SOURCE",
             url: source.url,
-            referrer: tab.url,
-            filename: source.name
+            referrer: sourceTab?.url,
+            filename: source.name.replace(/\.m3u8$/i, "") || "formation"
           });
           if (!result?.ok) throw new Error(result?.error || "Téléchargement impossible.");
           button.textContent = "Lancé";
