@@ -109,7 +109,94 @@ function parseHlsPlaylist(text, baseUrl, signingContext) {
   return { segments };
 }
 
-async function downloadHls(url, filename, referrer) {
+
+function extractAacFromTransportStream(buffer) {
+  const data = new Uint8Array(buffer);
+  const packetSize = 188;
+  if (data.length < packetSize || data[0] !== 0x47) throw new Error("Le flux MPEG-TS est invalide.");
+  let pmtPid = -1;
+  let audioPid = -1;
+  const pesParts = [];
+  let currentPes = [];
+  const appendPes = () => {
+    if (currentPes.length) pesParts.push(concatBytes(currentPes));
+    currentPes = [];
+  };
+  for (let offset = 0; offset + packetSize <= data.length; offset += packetSize) {
+    if (data[offset] !== 0x47) continue;
+    const pusi = !!(data[offset + 1] & 0x40);
+    const pid = ((data[offset + 1] & 0x1f) << 8) | data[offset + 2];
+    const adaptation = (data[offset + 3] >> 4) & 3;
+    if (adaptation === 0 || adaptation === 2) continue;
+    let pos = offset + 4;
+    if (adaptation === 3) pos += 1 + data[pos];
+    if (pos >= offset + packetSize) continue;
+    if (pid === 0 && pusi) {
+      const pointer = data[pos++];
+      pos += pointer;
+      if (pos + 12 > offset + packetSize) continue;
+      const sectionLength = ((data[pos + 1] & 0x0f) << 8) | data[pos + 2];
+      let q = pos + 8;
+      const end = Math.min(pos + 3 + sectionLength - 4, offset + packetSize);
+      while (q + 4 <= end) {
+        const program = (data[q] << 8) | data[q + 1];
+        const candidate = ((data[q + 2] & 0x1f) << 8) | data[q + 3];
+        if (program) { pmtPid = candidate; break; }
+        q += 4;
+      }
+    } else if (pid === pmtPid && pusi) {
+      const pointer = data[pos++];
+      pos += pointer;
+      if (pos + 12 > offset + packetSize) continue;
+      const sectionLength = ((data[pos + 1] & 0x0f) << 8) | data[pos + 2];
+      const programInfoLength = ((data[pos + 10] & 0x0f) << 8) | data[pos + 11];
+      let q = pos + 12 + programInfoLength;
+      const end = Math.min(pos + 3 + sectionLength - 4, offset + packetSize);
+      while (q + 5 <= end) {
+        const streamType = data[q];
+        const candidate = ((data[q + 1] & 0x1f) << 8) | data[q + 2];
+        const infoLength = ((data[q + 3] & 0x0f) << 8) | data[q + 4];
+        if (streamType === 0x0f) { audioPid = candidate; break; }
+        q += 5 + infoLength;
+      }
+    } else if (pid === audioPid && audioPid >= 0) {
+      if (pusi) {
+        appendPes();
+        if (pos + 9 > offset + packetSize || data[pos] !== 0 || data[pos + 1] !== 0 || data[pos + 2] !== 1) continue;
+        const headerLength = data[pos + 8];
+        pos += 9 + headerLength;
+      }
+      if (pos < offset + packetSize) currentPes.push(data.slice(pos, offset + packetSize));
+    }
+  }
+  appendPes();
+  if (audioPid < 0) throw new Error("Aucune piste AAC ADTS (stream type 0x0F) trouvée dans les segments vidéo.");
+  const elementary = concatBytes(pesParts);
+  const frames = [];
+  let cursor = 0;
+  while (cursor + 7 <= elementary.length) {
+    if (elementary[cursor] !== 0xff || (elementary[cursor + 1] & 0xf6) !== 0xf0) { cursor++; continue; }
+    const protectionAbsent = elementary[cursor + 1] & 1;
+    const headerLength = protectionAbsent ? 7 : 9;
+    const frameLength = ((elementary[cursor + 3] & 3) << 11) |
+      (elementary[cursor + 4] << 3) | ((elementary[cursor + 5] >> 5) & 7);
+    if (frameLength < headerLength || cursor + frameLength > elementary.length) break;
+    frames.push(elementary.slice(cursor, cursor + frameLength));
+    cursor += frameLength;
+  }
+  if (!frames.length) throw new Error("La piste audio a été repérée, mais aucun frame AAC ADTS exploitable n’a été trouvé.");
+  return new Blob(frames, { type: "audio/aac" });
+}
+
+function concatBytes(parts) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) { result.set(part, offset); offset += part.length; }
+  return result;
+}
+
+async function downloadHls(url, filename, referrer, audioOnly = false) {
   if (hlsDownloadActive) throw new Error("Un téléchargement HLS est déjà en cours.");
   hlsDownloadActive = true;
   try {
@@ -147,15 +234,18 @@ async function downloadHls(url, filename, referrer) {
         }).catch(() => {});
       }
     }
-    const blob = new Blob(chunks, { type: "video/mp2t" });
-    if (!blob.size) throw new Error("Le fichier récupéré est vide.");
+    const transportStream = new Blob(chunks, { type: "video/mp2t" });
+    if (!transportStream.size) throw new Error("Le fichier récupéré est vide.");
+    const blob = audioOnly
+      ? extractAacFromTransportStream(await transportStream.arrayBuffer())
+      : transportStream;
     const blobUrl = URL.createObjectURL(blob);
     chrome.runtime.sendMessage({
-      type: "ENCODED_HLS",
+      type: audioOnly ? "ENCODED_HLS_AUDIO" : "ENCODED_HLS",
       blobUrl,
       filename: filename || "formation"
     }).catch(() => {});
-    return { ok: true, segments: total, bytes: blob.size };
+    return { ok: true, segments: total, bytes: blob.size, format: audioOnly ? "aac" : "ts" };
   } finally {
     hlsDownloadActive = false;
   }
@@ -319,8 +409,8 @@ async function cleanupVideo() {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== "offscreen") return false;
-  if (message.type === "DOWNLOAD_HLS") {
-    downloadHls(message.url, message.filename, message.referrer)
+  if (message.type === "DOWNLOAD_HLS" || message.type === "DOWNLOAD_HLS_AUDIO") {
+    downloadHls(message.url, message.filename, message.referrer, message.type === "DOWNLOAD_HLS_AUDIO")
       .then(result => sendResponse(result))
       .catch(error => {
         report("error", error.message || "Échec de la récupération HLS.");
