@@ -135,7 +135,7 @@ manualHlsButton.addEventListener("click", async () => {
       type: "DOWNLOAD_HLS_SOURCE",
       url: playlistUrl.href,
       referrer: tab?.url,
-      filename: playlistUrl.pathname.split("/").pop().replace(/\.m3u8$/i, "") || "formation"
+      filename: $("filename").value.trim() || playlistUrl.pathname.split("/").pop().replace(/\.m3u8$/i, "") || "formation"
     });
     if (!result?.ok) throw new Error(result?.error || "Récupération HLS impossible.");
     manualHlsButton.textContent = "Téléchargement préparé";
