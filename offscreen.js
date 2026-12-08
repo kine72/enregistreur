@@ -40,6 +40,8 @@ function getHlsSigningContext(rawUrl) {
   for (const name of signedNames) {
     signedValues[name] = signedParams.get(name);
   }
+  const presentCount = signedNames.filter(name => signedValues[name]).length;
+  if (presentCount === 0) return null;
   const encodedPrefix = signedValues.URLPrefix;
   let prefixUrl = null;
   if (encodedPrefix) {
@@ -66,6 +68,7 @@ function getHlsSigningContext(rawUrl) {
 
 function addHlsSignature(url, signingContext) {
   const result = new URL(url);
+  if (!signingContext) return result.href;
   if (signingContext.prefixUrl &&
       (result.origin !== signingContext.prefixUrl.origin ||
        !result.pathname.startsWith(signingContext.prefixUrl.pathname))) {
@@ -98,7 +101,7 @@ function parseHlsPlaylist(text, baseUrl, signingContext) {
   const segments = [];
   for (const line of lines) {
     if (line.startsWith("#")) continue;
-    const segment = signingContext.prefixUrl
+    const segment = signingContext?.prefixUrl
       ? new URL(line, signingContext.prefixUrl)
       : new URL(line, baseUrl);
     if (!["http:", "https:"].includes(segment.protocol)) throw new Error("URL de segment non prise en charge.");
