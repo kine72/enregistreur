@@ -86,12 +86,12 @@ async function startVideoCapture(streamId, initialState, filename) {
   const audioTracks = stream.getAudioTracks();
   const videoTracks = stream.getVideoTracks();
   if (!videoTracks.length) throw new Error("Chrome n’a pas fourni l’image de cet onglet.");
-  if (!audioTracks.length) throw new Error("Aucune piste audio détectée dans cet onglet.");
-
-  audioContext = new AudioContext();
-  await audioContext.resume();
-  source = audioContext.createMediaStreamSource(new MediaStream(audioTracks));
-  source.connect(audioContext.destination);
+  if (audioTracks.length) {
+    audioContext = new AudioContext();
+    await audioContext.resume();
+    source = audioContext.createMediaStreamSource(new MediaStream(audioTracks));
+    source.connect(audioContext.destination);
+  }
 
   const mimeType = chooseVideoMimeType();
   videoRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
