@@ -1,0 +1,26 @@
+:root { color-scheme: light; font-family: Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; width: 340px; background: #f5f6f8; color: #172033; }
+.app { padding: 18px; }
+header { display: flex; align-items: center; gap: 11px; margin-bottom: 20px; }
+.logo { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: #172033; color: #fff; font-size: 19px; }
+h1 { margin: 0; font-size: 18px; }
+header p { margin: 3px 0 0; color: #758096; font-size: 12px; }
+label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 700; }
+input { width: 100%; padding: 11px 12px; border: 1px solid #d8dce4; border-radius: 9px; font-size: 13px; outline: none; }
+input:focus { border-color: #536dfe; }
+.status-card { margin: 14px 0; padding: 14px; border: 1px solid #e1e5eb; border-radius: 12px; background: #fff; }
+.status-line { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa3b2; }
+.dot.recording { background: #dc3545; box-shadow: 0 0 0 4px #fce8eb; }
+.dot.paused { background: #e0a020; }
+.dot.exporting { background: #536dfe; }
+.status-card p { margin: 9px 0 5px; color: #687386; font-size: 12px; line-height: 1.45; }
+.timer { margin: 9px 0 4px; font-size: 25px; font-weight: 700; letter-spacing: 1px; }
+small { color: #8a93a2; font-size: 10px; }
+button { width: 100%; border: 0; border-radius: 9px; padding: 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.primary { background: #172033; color: white; }
+.secondary { margin-top: 8px; background: #e4e8ef; color: #172033; }
+.footnote { margin: 13px 0 0; color: #818a99; font-size: 10px; text-align: center; }
+.error { margin: 8px 0 0; color: #c62828; font-size: 11px; line-height: 1.4; }
