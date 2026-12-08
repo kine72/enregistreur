@@ -1,6 +1,6 @@
 :root { color-scheme: light; font-family: Arial, sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; width: 340px; background: #f5f6f8; color: #172033; }
+body { margin: 0; width: 360px; background: #f5f6f8; color: #172033; }
 .app { padding: 18px; }
 header { display: flex; align-items: center; gap: 11px; margin-bottom: 20px; }
 .logo { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: #172033; color: #fff; font-size: 19px; }
@@ -23,5 +23,17 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .primary { background: #172033; color: white; }
 .video-button { margin-top: 8px; background: #3158d5; color: white; }
 .secondary { margin-top: 8px; background: #e4e8ef; color: #172033; }
+.source-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e1e5eb; }
+.source-section h2 { margin: 0 0 6px; font-size: 13px; }
+.source-section > p { margin: 0 0 10px; color: #758096; font-size: 11px; line-height: 1.4; }
+.scan-button { background: #e8edff; color: #2444ad; }
+#source-list { margin-top: 9px; max-height: 210px; overflow-y: auto; }
+.source-empty { color: #758096; font-size: 11px; line-height: 1.45; }
+.source-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid #e9ecf1; }
+.source-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.source-info strong { overflow-wrap: anywhere; font-size: 11px; }
+.source-info small { font-size: 10px; }
+.download-source { width: auto; flex: 0 0 auto; padding: 7px 9px; background: #172033; color: #fff; font-size: 10px; }
+.source-note { max-width: 100px; text-align: right; line-height: 1.3; }
 .footnote { margin: 13px 0 0; color: #818a99; font-size: 10px; text-align: center; }
 .error { margin: 8px 0 0; color: #c62828; font-size: 11px; line-height: 1.4; }
