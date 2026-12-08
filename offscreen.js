@@ -10,7 +10,84 @@ let currentFilename = "formation";
 let currentMode = "audio";
 let stopping = false;
 let videoRecorder = null;
-let videoChunks = [];
+let videoChunks = [];\nlet hlsDownloadActive = false;\n
+async function fetchHlsText(url) {
+  const response = await fetch(url, { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw new Error("Erreur HTTP " + response.status + " lors de la lecture de la playlist.");
+  return response.text();
+}
+
+function parseHlsPlaylist(text, baseUrl) {
+  if (!text.trimStart().startsWith("#EXTM3U")) throw new Error("La réponse reçue n’est pas une playlist HLS valide.");
+  if (/#EXT-X-(?:SESSION-)?KEY\s*:/i.test(text)) throw new Error("Playlist chiffrée détectée. La récupération automatique des flux protégés n’est pas prise en charge.");
+  if (/#EXT-X-MAP\s*:/i.test(text)) throw new Error("Playlist HLS fMP4 détectée. Cette première version prend en charge les segments MPEG-TS uniquement.");
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const variants = [];
+  let pendingBandwidth = 0;
+  for (const line of lines) {
+    if (line.startsWith("#EXT-X-STREAM-INF:")) {
+      const match = line.match(/BANDWIDTH=(\d+)/i);
+      pendingBandwidth = match ? Number(match[1]) : 0;
+    } else if (pendingBandwidth && !line.startsWith("#")) {
+      variants.push({ url: new URL(line, baseUrl).href, bandwidth: pendingBandwidth });
+      pendingBandwidth = 0;
+    }
+  }
+  if (variants.length) return { variants };
+  if (!lines.includes("#EXT-X-ENDLIST")) throw new Error("La playlist n’est pas complète : #EXT-X-ENDLIST est absent.");
+  const segments = [];
+  for (const line of lines) {
+    if (line.startsWith("#")) continue;
+    const url = new URL(line, baseUrl);
+    if (!["http:", "https:"].includes(url.protocol)) throw new Error("URL de segment non prise en charge.");
+    segments.push(url.href);
+  }
+  if (!segments.length) throw new Error("Aucun segment vidéo trouvé dans la playlist.");
+  if (segments.length > 3000) throw new Error("La playlist contient trop de segments pour cette première version.");
+  return { segments };
+}
+
+async function downloadHls(url, filename) {
+  if (hlsDownloadActive) throw new Error("Un téléchargement HLS est déjà en cours.");
+  hlsDownloadActive = true;
+  try {
+    let playlistUrl = new URL(url);
+    if (!["http:", "https:"].includes(playlistUrl.protocol)) throw new Error("Adresse de playlist non valide.");
+    let parsed = parseHlsPlaylist(await fetchHlsText(playlistUrl.href), playlistUrl.href);
+    if (parsed.variants) {
+      parsed.variants.sort((a, b) => b.bandwidth - a.bandwidth);
+      playlistUrl = new URL(parsed.variants[0].url);
+      parsed = parseHlsPlaylist(await fetchHlsText(playlistUrl.href), playlistUrl.href);
+      if (parsed.variants) throw new Error("Playlist HLS imbriquée non prise en charge.");
+    }
+    const chunks = [];
+    const total = parsed.segments.length;
+    for (let i = 0; i < total; i++) {
+      const response = await fetch(parsed.segments[i], { credentials: "include", cache: "no-store" });
+      if (!response.ok) throw new Error("Échec du segment " + (i + 1) + "/" + total + " (HTTP " + response.status + ").");
+      chunks.push(await response.blob());
+      if ((i + 1) % 10 === 0 || i + 1 === total) {
+        chrome.runtime.sendMessage({
+          type: "HLS_PROGRESS",
+          current: i + 1,
+          total
+        }).catch(() => {});
+      }
+    }
+    const blob = new Blob(chunks, { type: "video/mp2t" });
+    if (!blob.size) throw new Error("Le fichier récupéré est vide.");
+    const blobUrl = URL.createObjectURL(blob);
+    chrome.runtime.sendMessage({
+      type: "ENCODED_HLS",
+      blobUrl,
+      filename: filename || "formation"
+    }).catch(() => {});
+    return { ok: true, segments: total, bytes: blob.size };
+  } finally {
+    hlsDownloadActive = false;
+  }
+}
+
 
 function report(state, message) {
   chrome.runtime.sendMessage({
@@ -170,6 +247,15 @@ async function cleanupVideo() {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== "offscreen") return false;
+  if (message.type === "DOWNLOAD_HLS") {
+    downloadHls(message.url, message.filename)
+      .then(result => sendResponse(result))
+      .catch(error => {
+        report("error", error.message || "Échec de la récupération HLS.");
+        sendResponse({ ok: false, error: error.message || String(error) });
+      });
+    return true;
+  }
   if (message.type === "START_CAPTURE" || message.type === "START_VIDEO_CAPTURE") {
     const start = message.type === "START_VIDEO_CAPTURE" ? startVideoCapture : startAudioCapture;
     start(message.streamId, message.initialState, message.filename)
