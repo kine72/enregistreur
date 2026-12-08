@@ -116,12 +116,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  if (message.type === "ENCODED_AUDIO" || message.type === "ENCODED_VIDEO") {
+  if (message.type === "ENCODED_AUDIO" || message.type === "ENCODED_VIDEO" || message.type === "ENCODED_HLS") {
     const isVideo = message.type === "ENCODED_VIDEO";
+    const isHls = message.type === "ENCODED_HLS";
     pendingExport = {
       blobUrl: message.blobUrl,
       filename: message.filename || activeSession?.filename || "formation",
-      format: isVideo ? "webm" : "mp3"
+      format: isVideo ? "webm" : isHls ? "ts" : "mp3"
     };
     activeSession = null;
     setStatus({
