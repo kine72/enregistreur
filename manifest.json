@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Enregistreur de formation",
-  "description": "Enregistre le son d’un onglet Chrome en MP3 et permet de le transcrire en Markdown.",
-  "version": "1.1.0",
+  "description": "Enregistre le son d’un onglet Chrome en MP3 et permet de le transcrire localement en Markdown.",
+  "version": "1.2.0",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
@@ -13,7 +13,7 @@
   ],
   "host_permissions": [
     "<all_urls>",
-    "https://api.openai.com/*"
+    "http://127.0.0.1:8765/*"
   ],
   "background": {
     "service_worker": "background.js"
