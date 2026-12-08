@@ -7,27 +7,32 @@ let encoder;
 let mp3Chunks = [];
 let recordingActive = false;
 let currentFilename = "formation";
+let currentMode = "audio";
 let stopping = false;
+let videoRecorder = null;
+let videoChunks = [];
 
 function report(state, message) {
-  chrome.runtime.sendMessage({ type: "OFFSCREEN_STATUS", status: { state, message, filename: currentFilename } }).catch(() => {});
+  chrome.runtime.sendMessage({
+    type: "OFFSCREEN_STATUS",
+    status: { state, message, filename: currentFilename, mode: currentMode }
+  }).catch(() => {});
 }
 
-async function startCapture(streamId, initialState, filename) {
-  if (audioContext) await cleanup();
+async function openTabStream(streamId, withVideo) {
+  const audioConstraints = { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } };
+  if (!withVideo) return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+  const videoConstraints = { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } };
+  return navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: videoConstraints });
+}
+
+async function startAudioCapture(streamId, initialState, filename) {
+  if (audioContext) await cleanupAudio();
+  currentMode = "audio";
   currentFilename = filename || "formation";
   mp3Chunks = [];
   stopping = false;
-
-  stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      mandatory: {
-        chromeMediaSource: "tab",
-        chromeMediaSourceId: streamId
-      }
-    },
-    video: false
-  });
+  stream = await openTabStream(streamId, false);
 
   audioContext = new AudioContext();
   await audioContext.resume();
@@ -35,13 +40,9 @@ async function startCapture(streamId, initialState, filename) {
   processor = audioContext.createScriptProcessor(4096, 2, 2);
   encoder = new Worker("encoder-worker.js");
   encoder.onmessage = event => {
-    if (event.data.type === "chunk" && event.data.buffer?.byteLength) {
-      mp3Chunks.push(event.data.buffer);
-    }
-    if (event.data.type === "done") finishExport();
-    if (event.data.type === "error") {
-      report("error", event.data.message || "Erreur pendant l’encodage MP3.");
-    }
+    if (event.data.type === "chunk" && event.data.buffer?.byteLength) mp3Chunks.push(event.data.buffer);
+    if (event.data.type === "done") finishAudioExport();
+    if (event.data.type === "error") report("error", event.data.message || "Erreur pendant l’encodage MP3.");
   };
   encoder.onerror = event => report("error", event.message || "Erreur du moteur MP3.");
   encoder.postMessage({ type: "init", sampleRate: audioContext.sampleRate });
@@ -53,7 +54,6 @@ async function startCapture(streamId, initialState, filename) {
     const rightIn = input.numberOfChannels > 1 ? input.getChannelData(1) : leftIn;
     output.getChannelData(0).set(leftIn);
     if (output.numberOfChannels > 1) output.getChannelData(1).set(rightIn);
-
     if (recordingActive && encoder) {
       const left = new Float32Array(leftIn);
       const right = new Float32Array(rightIn);
@@ -61,106 +61,144 @@ async function startCapture(streamId, initialState, filename) {
     }
   };
 
-  // Le son original est envoyé directement aux haut-parleurs.
-  // Le ScriptProcessor travaille sur une branche séparée et silencieuse,
-  // afin que l'encodage ne puisse pas couper ou altérer l'écoute.
   source.connect(audioContext.destination);
   silentMonitor = audioContext.createGain();
   silentMonitor.gain.value = 0;
   source.connect(processor);
   processor.connect(silentMonitor);
   silentMonitor.connect(audioContext.destination);
-
   recordingActive = !(initialState?.hasVideo && !initialState.playing);
-  report(recordingActive ? "recording" : "paused", recordingActive ? "Enregistrement en cours." : "En attente de la lecture vidéo.");
+  report(recordingActive ? "recording" : "paused", recordingActive ? "Enregistrement audio en cours." : "En attente de la lecture vidéo.");
 }
 
-async function finishExport() {
+function chooseVideoMimeType() {
+  const candidates = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  return candidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+async function startVideoCapture(streamId, initialState, filename) {
+  if (audioContext || videoRecorder) await cleanupVideo();
+  currentMode = "video";
+  currentFilename = filename || "formation";
+  videoChunks = [];
+  stopping = false;
+  stream = await openTabStream(streamId, true);
+  const audioTracks = stream.getAudioTracks();
+  const videoTracks = stream.getVideoTracks();
+  if (!videoTracks.length) throw new Error("Chrome n’a pas fourni l’image de cet onglet.");
+  if (!audioTracks.length) throw new Error("Aucune piste audio détectée dans cet onglet.");
+
+  audioContext = new AudioContext();
+  await audioContext.resume();
+  source = audioContext.createMediaStreamSource(new MediaStream(audioTracks));
+  source.connect(audioContext.destination);
+
+  const mimeType = chooseVideoMimeType();
+  videoRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  videoRecorder.ondataavailable = event => {
+    if (event.data && event.data.size) videoChunks.push(event.data);
+  };
+  videoRecorder.onerror = event => report("error", event.error?.message || "Erreur pendant l’enregistrement vidéo.");
+  videoRecorder.onstop = finishVideoExport;
+  videoRecorder.start(1000);
+
+  recordingActive = !(initialState?.hasVideo && !initialState.playing);
+  if (!recordingActive && videoRecorder.state === "recording") videoRecorder.pause();
+  report(recordingActive ? "recording" : "paused", recordingActive ? "Capture vidéo en cours." : "En attente de la lecture vidéo.");
+}
+
+async function finishAudioExport() {
   if (!stopping) return;
   stopping = false;
   const blob = new Blob(mp3Chunks, { type: "audio/mpeg" });
   mp3Chunks = [];
-  await cleanup();
-  if (!blob.size) {
-    report("idle", "Aucun son n’a été enregistré.");
-    return;
-  }
+  await cleanupAudio();
+  if (!blob.size) { report("idle", "Aucun son n’a été enregistré."); return; }
   const blobUrl = URL.createObjectURL(blob);
-  chrome.runtime.sendMessage({
-    type: "ENCODED_AUDIO",
-    blobUrl,
-    filename: currentFilename
-  }).catch(() => {});
-  report("idle", "Fichier MP3 prêt au téléchargement.");
+  chrome.runtime.sendMessage({ type: "ENCODED_AUDIO", blobUrl, filename: currentFilename }).catch(() => {});
+}
+
+async function finishVideoExport() {
+  if (!stopping) return;
+  stopping = false;
+  const blob = new Blob(videoChunks, { type: videoRecorder?.mimeType || "video/webm" });
+  videoChunks = [];
+  await cleanupVideo();
+  if (!blob.size) { report("idle", "Aucune vidéo n’a été enregistrée."); return; }
+  const blobUrl = URL.createObjectURL(blob);
+  chrome.runtime.sendMessage({ type: "ENCODED_VIDEO", blobUrl, filename: currentFilename }).catch(() => {});
 }
 
 async function stopCapture() {
-  if (!encoder || stopping) return;
+  if (stopping) return;
   stopping = true;
   recordingActive = false;
-  report("exporting", "Finalisation du fichier MP3…");
-  encoder.postMessage({ type: "finish" });
+  report("exporting", currentMode === "video" ? "Finalisation de la vidéo…" : "Finalisation du MP3…");
+  if (currentMode === "video") {
+    if (videoRecorder && videoRecorder.state !== "inactive") videoRecorder.stop();
+    else {
+      stopping = false;
+      await cleanupVideo();
+      report("idle", "Aucune vidéo à exporter.");
+    }
+  } else if (encoder) {
+    encoder.postMessage({ type: "finish" });
+  } else {
+    stopping = false;
+    await cleanupAudio();
+    report("idle", "Aucun audio à exporter.");
+  }
 }
 
-async function cleanup() {
+async function cleanupAudio() {
   recordingActive = false;
-  if (processor) {
-    processor.disconnect();
-    processor.onaudioprocess = null;
-    processor = null;
-  }
-  if (source) {
-    source.disconnect();
-    source = null;
-  }
-  if (silentMonitor) {
-    silentMonitor.disconnect();
-    silentMonitor = null;
-  }
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
-    stream = null;
-  }
-  if (audioContext) {
-    await audioContext.close().catch(() => {});
-    audioContext = null;
-  }
-  if (encoder) {
-    encoder.terminate();
-    encoder = null;
-  }
+  if (processor) { processor.disconnect(); processor.onaudioprocess = null; processor = null; }
+  if (source) { source.disconnect(); source = null; }
+  if (silentMonitor) { silentMonitor.disconnect(); silentMonitor = null; }
+  if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
+  if (audioContext) { await audioContext.close().catch(() => {}); audioContext = null; }
+  if (encoder) { encoder.terminate(); encoder = null; }
+}
+
+async function cleanupVideo() {
+  recordingActive = false;
+  if (source) { source.disconnect(); source = null; }
+  if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
+  if (audioContext) { await audioContext.close().catch(() => {}); audioContext = null; }
+  videoRecorder = null;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== "offscreen") return false;
-
-  if (message.type === "START_CAPTURE") {
-    startCapture(message.streamId, message.initialState, message.filename)
+  if (message.type === "START_CAPTURE" || message.type === "START_VIDEO_CAPTURE") {
+    const start = message.type === "START_VIDEO_CAPTURE" ? startVideoCapture : startAudioCapture;
+    start(message.streamId, message.initialState, message.filename)
       .then(() => sendResponse({ ok: true }))
       .catch(async error => {
-        await cleanup();
-        report("error", error.message || "Impossible de capturer le son de cet onglet.");
+        await cleanupAudio();
+        await cleanupVideo();
+        report("error", error.message || "Impossible de démarrer la capture.");
         sendResponse({ ok: false, error: error.message || String(error) });
       });
     return true;
   }
-
   if (message.type === "VIDEO_STATE") {
     const state = message.state || {};
-    if (state.ended) {
-      stopCapture();
-    } else if (state.hasVideo) {
+    if (state.ended) stopCapture();
+    else if (state.hasVideo) {
       recordingActive = !!state.playing;
+      if (currentMode === "video" && videoRecorder) {
+        if (recordingActive && videoRecorder.state === "paused") videoRecorder.resume();
+        if (!recordingActive && videoRecorder.state === "recording") videoRecorder.pause();
+      }
       report(recordingActive ? "recording" : "paused", recordingActive ? "Vidéo en lecture." : "Vidéo en pause.");
     }
     return false;
   }
-
   if (message.type === "STOP_CAPTURE") {
     stopCapture().then(() => sendResponse({ ok: true }));
     return true;
   }
-
   if (message.type === "REVOKE_BLOB_URL") {
     if (message.url) URL.revokeObjectURL(message.url);
     return false;
