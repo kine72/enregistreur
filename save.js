@@ -5,8 +5,8 @@ chrome.runtime.sendMessage({ type: "SAVE_PAGE_READY" }, async payload => {
     return;
   }
   try {
-    const safeName = (payload.filename || "formation").replace(/[\\/:*?"<>|]+/g, "-").replace(/\.(mp3|webm|ts)$/i, "");
-    const extension = payload.format === "webm" ? "webm" : payload.format === "ts" ? "ts" : "mp3";
+    const safeName = (payload.filename || "formation").replace(/[\\/:*?"<>|]+/g, "-").replace(/\.(mp3|webm|ts|aac)$/i, "");
+    const extension = payload.format === "webm" ? "webm" : payload.format === "ts" ? "ts" : payload.format === "aac" ? "aac" : "mp3";
     await chrome.downloads.download({
       url: payload.blobUrl,
       filename: safeName + "." + extension,
