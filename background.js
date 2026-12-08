@@ -37,8 +37,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } catch (_) {
         // Si aucun script de contenu n'est disponible, on capture l'onglet sans synchronisation vidéo.
       }
-      const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       await ensureOffscreenDocument();
+      const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       activeSession = {
         tabId: tab.id,
         filename: (message.filename || "formation").trim().replace(/[\\/:*?"<>|]+/g, "-") || "formation"
