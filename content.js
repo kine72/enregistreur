@@ -40,7 +40,8 @@
       if (!kind) return;
       const key = url.href;
       if (!found.has(key)) {
-        const name = decodeURIComponent(url.pathname.split("/").pop() || url.hostname);
+        let name = url.pathname.split("/").pop() || url.hostname;
+        try { name = decodeURIComponent(name); } catch (_) {}
         found.set(key, {
           url: key,
           kind,
