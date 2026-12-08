@@ -77,9 +77,10 @@ async function finishExport() {
     report("idle", "Aucun son n’a été enregistré.");
     return;
   }
+  const blobUrl = URL.createObjectURL(blob);
   chrome.runtime.sendMessage({
     type: "ENCODED_AUDIO",
-    blob,
+    blobUrl,
     filename: currentFilename
   }).catch(() => {});
   report("idle", "Fichier MP3 prêt au téléchargement.");
@@ -146,6 +147,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "STOP_CAPTURE") {
     stopCapture().then(() => sendResponse({ ok: true }));
     return true;
+  }
+
+  if (message.type === "REVOKE_BLOB_URL") {
+    if (message.url) URL.revokeObjectURL(message.url);
+    return false;
   }
   return false;
 });
