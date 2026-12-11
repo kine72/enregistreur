@@ -226,7 +226,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 refresh().catch(() => {});
 
 function safeFilename(value) {
-  return (value || "podcast").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 130) || "podcast";
+  return (value || "podcast").replace(/[\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 130) || "podcast";
 }
 
 function podcastExtension(url, mime = "") {
@@ -271,7 +271,7 @@ async function loadPodcastFeed(rawUrl, pageReferrer = "") {
       cache: "no-store",
       headers: { "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }
     };
-    if (pageReferrer && /^https?:\\/\\//i.test(pageReferrer)) {
+    if (pageReferrer && /^https?:\/\//i.test(pageReferrer)) {
       requestOptions.referrer = pageReferrer;
       requestOptions.referrerPolicy = "strict-origin-when-cross-origin";
     }
