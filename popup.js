@@ -307,7 +307,7 @@ async function loadPodcastFeed(rawUrl, pageReferrer = "") {
     heading.className = "podcast-heading";
     heading.textContent = (feedTitle?.textContent?.trim() || "Podcast") + " · " + episodes.length + " épisode(s)";
     podcastList.replaceChildren(heading);
-    episodes.slice(0, 60).forEach(episode => {
+    episodes.forEach(episode => {
       const row = document.createElement("div");
       row.className = "episode-item";
       const details = document.createElement("div");
@@ -342,11 +342,6 @@ async function loadPodcastFeed(rawUrl, pageReferrer = "") {
       row.append(details, download);
       podcastList.append(row);
     });
-    if (episodes.length > 60) {
-      const note = document.createElement("small");
-      note.textContent = "Affichage limité aux 60 épisodes les plus récents du flux.";
-      podcastList.append(note);
-    }
   } catch (error) {
     podcastList.replaceChildren();
     $("error").textContent = error.message || "Impossible de lire ce flux RSS. Certains serveurs bloquent les requêtes externes.";
