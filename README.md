@@ -18,6 +18,15 @@ Le bouton **Analyser les sources** inspecte les éléments audio/vidéo et les r
 
 La détection n’est pas une garantie que le serveur autorisera le téléchargement. Le flux vidéo HLS assemblé est exporté en MPEG-TS (`.ts`). Pour les flux MPEG-TS contenant une piste AAC ADTS non chiffrée, le bouton « Extraire l’audio (.aac) » démultiplexe la piste audio et l’exporte en AAC sans réencodage. La sortie audio est donc un fichier `.aac`, pas un MP3. Le lien peut expirer ou exiger un contexte de session que Chrome ne transmet pas au téléchargement.
 
+## Téléchargement de podcasts (version 1.8.0)
+
+- Coller l’adresse d’un flux RSS ou Atom dans la section « Télécharger un podcast ».
+- L’extension lit les épisodes et repère les fichiers audio publiés dans les balises `enclosure` RSS ou les liens d’enclosure Atom.
+- Chaque épisode peut être téléchargé séparément dans son format d’origine, sans réencodage. Les extensions MP3, M4A, M4B, AAC, OGG, OPUS, WAV et FLAC sont reconnues.
+- Le bouton « Analyser les sources » repère aussi les liens RSS/Atom déclarés par certaines pages web de podcasts et charge le premier flux trouvé.
+- Podcast Addict est une application Android : l’extension Chrome ne lit pas directement sa base de données ni son interface. Il faut coller l’URL RSS du podcast.
+- Certains serveurs refusent les requêtes cross-origin ou imposent une authentification. Dans ce cas, le flux ne pourra pas être lu depuis l’extension. Les liens audio protégés, payants ou chiffrés ne sont pas contournés.
+
 ## Enregistrement audio
 
 1. Ouvrir la vidéo ou la source audio dans Chrome.
