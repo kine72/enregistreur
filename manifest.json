@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Enregistreur de formation",
   "description": "Enregistre l’audio ou la vidéo d’un onglet Chrome et récupère les sources média directes et certains flux HLS.",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
