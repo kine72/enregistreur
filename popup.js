@@ -6,6 +6,8 @@ const scanButton = $("scan-sources");
 const sourceList = $("source-list");
 const manualHlsButton = $("download-hls-manual");
 const manualHlsAudioButton = $("download-hls-audio");
+const rssLoadButton = $("load-rss");
+const podcastList = $("podcast-list");
 
 const labels = {
   idle: ["Prêt à enregistrer", "Choisis le type de capture à démarrer."],
@@ -33,6 +35,7 @@ function render(status = {}) {
   scanButton.disabled = busy;
   manualHlsButton.disabled = busy;
   manualHlsAudioButton.disabled = busy;
+  rssLoadButton.disabled = busy;
   stopButton.disabled = !["recording", "paused"].includes(state);
   stopButton.textContent = status.mode === "video" ? "Arrêter et enregistrer la vidéo" : "Arrêter et enregistrer le MP3";
 }
@@ -190,6 +193,11 @@ scanButton.addEventListener("click", async () => {
     if (!tab?.id) throw new Error("Aucun onglet actif.");
     const result = await chrome.tabs.sendMessage(tab.id, { type: "SCAN_MEDIA_SOURCES" });
     showSources(result?.sources || [], tab);
+    if (result?.feeds?.length) {
+      const feed = result.feeds[0];
+      $("rss-url").value = feed.url;
+      await loadPodcastFeed(feed.url);
+    }
   } catch (error) {
     sourceList.textContent = "Impossible d’analyser cette page. Recharge l’onglet puis réessaie.";
     $("error").textContent = error.message || String(error);
@@ -216,3 +224,122 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.status) render(changes.status.newValue);
 });
 refresh().catch(() => {});
+
+function safeFilename(value) {
+  return (value || "podcast").replace(/[\\\\/:*?"<>|]+/g, "-").replace(/\\s+/g, " ").trim().slice(0, 130) || "podcast";
+}
+
+function podcastExtension(url, mime = "") {
+  const path = new URL(url).pathname.toLowerCase();
+  const match = path.match(/\\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)(?:$)/);
+  if (match) return match[1];
+  if (/mpeg|mp3/i.test(mime)) return "mp3";
+  if (/mp4|m4a/i.test(mime)) return "m4a";
+  if (/aac/i.test(mime)) return "aac";
+  if (/ogg|opus/i.test(mime)) return "ogg";
+  if (/wav/i.test(mime)) return "wav";
+  return "mp3";
+}
+
+function formatEpisodeDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("fr-FR");
+}
+
+async function loadPodcastFeed(rawUrl) {
+  $("error").textContent = "";
+  podcastList.replaceChildren();
+  const url = rawUrl.trim();
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+    if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error();
+  } catch (_) {
+    $("error").textContent = "Colle une adresse RSS valide en HTTP ou HTTPS.";
+    return;
+  }
+  rssLoadButton.disabled = true;
+  rssLoadButton.textContent = "Lecture du flux…";
+  const loading = document.createElement("p");
+  loading.className = "source-empty";
+  loading.textContent = "Récupération du flux RSS…";
+  podcastList.append(loading);
+  try {
+    const response = await fetch(parsedUrl.href, { credentials: "include", cache: "no-store" });
+    if (!response.ok) throw new Error("Le serveur a répondu HTTP " + response.status + ".");
+    const xmlText = await response.text();
+    const xml = new DOMParser().parseFromString(xmlText, "application/xml");
+    if (xml.querySelector("parsererror")) throw new Error("Le document reçu n’est pas un flux RSS/Atom XML valide.");
+    const feedTitle = xml.querySelector("channel > title, feed > title");
+    const items = [...xml.querySelectorAll("item, entry")];
+    const episodes = items.map((item, index) => {
+      const enclosure = item.querySelector("enclosure[url], link[rel='enclosure'][href]");
+      const mediaContent = item.querySelector("content[url], content[url]");
+      const audioUrl = enclosure?.getAttribute("url") || enclosure?.getAttribute("href") ||
+        (mediaContent?.getAttribute("type") || "").startsWith("audio/") && mediaContent.getAttribute("url");
+      if (!audioUrl) return null;
+      let absoluteUrl;
+      try { absoluteUrl = new URL(audioUrl, parsedUrl.href).href; } catch (_) { return null; }
+      if (!/^https?:/i.test(absoluteUrl)) return null;
+      const title = item.querySelector("title")?.textContent?.trim() || "Épisode " + (index + 1);
+      const date = item.querySelector("pubDate, published, updated, date")?.textContent?.trim() || "";
+      const duration = item.getElementsByTagNameNS("*", "duration")[0]?.textContent?.trim() || "";
+      const mime = enclosure?.getAttribute("type") || mediaContent?.getAttribute("type") || "";
+      return { title, date, duration, url: absoluteUrl, mime };
+    }).filter(Boolean);
+    if (!episodes.length) throw new Error("Aucun épisode avec fichier audio (balise enclosure) n’a été trouvé.");
+    const heading = document.createElement("p");
+    heading.className = "podcast-heading";
+    heading.textContent = (feedTitle?.textContent?.trim() || "Podcast") + " · " + episodes.length + " épisode(s)";
+    podcastList.replaceChildren(heading);
+    episodes.slice(0, 60).forEach(episode => {
+      const row = document.createElement("div");
+      row.className = "episode-item";
+      const details = document.createElement("div");
+      details.className = "episode-info";
+      const title = document.createElement("strong");
+      title.textContent = episode.title;
+      const meta = document.createElement("small");
+      meta.textContent = [formatEpisodeDate(episode.date), episode.duration].filter(Boolean).join(" · ") || "Épisode audio";
+      details.append(title, meta);
+      const download = document.createElement("button");
+      download.className = "episode-download";
+      download.textContent = "Télécharger";
+      download.addEventListener("click", async () => {
+        download.disabled = true;
+        download.textContent = "En cours…";
+        try {
+          const extension = podcastExtension(episode.url, episode.mime);
+          const filename = safeFilename(episode.title) + "." + extension;
+          await chrome.downloads.download({
+            url: episode.url,
+            filename: "Podcasts/" + filename,
+            conflictAction: "uniquify",
+            saveAs: true
+          });
+          download.textContent = "Lancé";
+        } catch (error) {
+          download.disabled = false;
+          download.textContent = "Réessayer";
+          $("error").textContent = "Téléchargement impossible : " + (error.message || error);
+        }
+      });
+      row.append(details, download);
+      podcastList.append(row);
+    });
+    if (episodes.length > 60) {
+      const note = document.createElement("small");
+      note.textContent = "Affichage limité aux 60 épisodes les plus récents du flux.";
+      podcastList.append(note);
+    }
+  } catch (error) {
+    podcastList.replaceChildren();
+    $("error").textContent = error.message || "Impossible de lire ce flux RSS. Certains serveurs bloquent les requêtes externes.";
+  } finally {
+    rssLoadButton.disabled = false;
+    rssLoadButton.textContent = "Recharger les épisodes";
+  }
+}
+
+rssLoadButton.addEventListener("click", () => loadPodcastFeed($("rss-url").value));
