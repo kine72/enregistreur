@@ -196,7 +196,7 @@ scanButton.addEventListener("click", async () => {
     if (result?.feeds?.length) {
       const feed = result.feeds[0];
       $("rss-url").value = feed.url;
-      await loadPodcastFeed(feed.url);
+      await loadPodcastFeed(feed.url, tab?.url || "");
     }
   } catch (error) {
     sourceList.textContent = "Impossible d’analyser cette page. Recharge l’onglet puis réessaie.";
@@ -247,7 +247,7 @@ function formatEpisodeDate(value) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("fr-FR");
 }
 
-async function loadPodcastFeed(rawUrl) {
+async function loadPodcastFeed(rawUrl, pageReferrer = "") {
   $("error").textContent = "";
   podcastList.replaceChildren();
   const url = rawUrl.trim();
@@ -266,8 +266,22 @@ async function loadPodcastFeed(rawUrl) {
   loading.textContent = "Récupération du flux RSS…";
   podcastList.append(loading);
   try {
-    const response = await fetch(parsedUrl.href, { credentials: "include", cache: "no-store" });
-    if (!response.ok) throw new Error("Le serveur a répondu HTTP " + response.status + ".");
+    const requestOptions = {
+      credentials: "include",
+      cache: "no-store",
+      headers: { "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }
+    };
+    if (pageReferrer && /^https?:\\/\\//i.test(pageReferrer)) {
+      requestOptions.referrer = pageReferrer;
+      requestOptions.referrerPolicy = "strict-origin-when-cross-origin";
+    }
+    const response = await fetch(parsedUrl.href, requestOptions);
+    if (!response.ok) {
+      if (response.status === 403) {
+        throw new Error("HTTP 403 : l’hébergeur refuse l’accès au flux depuis Chrome. La requête inclut maintenant la page d’origine et les cookies disponibles, mais certains serveurs bloquent encore les accès externes. Essaie d’ouvrir le flux depuis le site du podcast, puis « Analyser les sources ». Si le refus persiste, envoie-moi l’adresse du flux RSS pour que j’identifie le type de protection.");
+      }
+      throw new Error("Le serveur a répondu HTTP " + response.status + ".");
+    }
     const xmlText = await response.text();
     const xml = new DOMParser().parseFromString(xmlText, "application/xml");
     if (xml.querySelector("parsererror")) throw new Error("Le document reçu n’est pas un flux RSS/Atom XML valide.");
@@ -342,4 +356,7 @@ async function loadPodcastFeed(rawUrl) {
   }
 }
 
-rssLoadButton.addEventListener("click", () => loadPodcastFeed($("rss-url").value));
+rssLoadButton.addEventListener("click", async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  loadPodcastFeed($("rss-url").value, tab?.url || "");
+});
