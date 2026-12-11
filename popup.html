@@ -31,6 +31,15 @@
       <small class="hls-help">La récupération automatique concerne les playlists HLS VOD non chiffrées en segments MPEG-TS. Les flux DASH sont détectés mais pas encore téléchargés. YouTube utilise généralement des flux adaptatifs/MSE : utilise la capture de l’onglet.</small>
       <div id="source-list" aria-live="polite"></div>
     </section>
+    <section class="podcast-section">
+      <h2>Télécharger un podcast</h2>
+      <p>Colle l’adresse du flux RSS pour afficher les épisodes et télécharger leur audio original.</p>
+      <label for="rss-url">Adresse du flux RSS</label>
+      <input id="rss-url" type="url" inputmode="url" placeholder="https://…/podcast.rss">
+      <button id="load-rss" class="podcast-button">Charger les épisodes</button>
+      <div id="podcast-list" aria-live="polite"></div>
+      <small class="podcast-help">Fonctionne avec les flux RSS/Atom publics contenant des liens audio. Podcast Addict étant une application Android, colle ici le flux RSS du podcast.</small>
+    </section>
     <p class="footnote">La capture concerne uniquement l’onglet Chrome actif. Le son reste audible sur le PC.</p>
     <p id="error" class="error" role="alert"></p>
   </main>
