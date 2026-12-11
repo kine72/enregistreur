@@ -226,12 +226,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 refresh().catch(() => {});
 
 function safeFilename(value) {
-  return (value || "podcast").replace(/[\\\\/:*?"<>|]+/g, "-").replace(/\\s+/g, " ").trim().slice(0, 130) || "podcast";
+  return (value || "podcast").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 130) || "podcast";
 }
 
 function podcastExtension(url, mime = "") {
   const path = new URL(url).pathname.toLowerCase();
-  const match = path.match(/\\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)(?:$)/);
+  const match = path.match(/\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)(?:$)/);
   if (match) return match[1];
   if (/mpeg|mp3/i.test(mime)) return "mp3";
   if (/mp4|m4a/i.test(mime)) return "m4a";
