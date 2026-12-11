@@ -70,7 +70,7 @@
       } catch (_) {}
     });
     document.querySelectorAll('a[href]').forEach(anchor => {
-      if (/\\.(rss|xml)(?:$|[?#])/i.test(anchor.href)) {
+      if (/\.(rss|xml)(?:$|[?#])/i.test(anchor.href)) {
         try {
           const url = new URL(anchor.href, location.href);
           if (["http:", "https:"].includes(url.protocol)) feeds.set(url.href, { url: url.href, title: anchor.textContent.trim() || "Flux RSS" });
