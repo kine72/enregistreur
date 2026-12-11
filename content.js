@@ -62,7 +62,22 @@
       performance.getEntriesByType("resource").forEach(entry => add(entry.name, "réseau de la page"));
     } catch (_) {}
 
-    return [...found.values()].slice(0, 40);
+    const feeds = new Map();
+    document.querySelectorAll('link[rel~="alternate"][type*="rss"], link[rel~="alternate"][type*="atom"], link[type="application/rss+xml"], link[type="application/atom+xml"]').forEach(link => {
+      try {
+        const url = new URL(link.href, location.href);
+        if (["http:", "https:"].includes(url.protocol)) feeds.set(url.href, { url: url.href, title: link.title || link.getAttribute("title") || "Flux RSS" });
+      } catch (_) {}
+    });
+    document.querySelectorAll('a[href]').forEach(anchor => {
+      if (/\\.(rss|xml)(?:$|[?#])/i.test(anchor.href)) {
+        try {
+          const url = new URL(anchor.href, location.href);
+          if (["http:", "https:"].includes(url.protocol)) feeds.set(url.href, { url: url.href, title: anchor.textContent.trim() || "Flux RSS" });
+        } catch (_) {}
+      }
+    });
+    return { sources: [...found.values()].slice(0, 40), feeds: [...feeds.values()].slice(0, 10) };
   }
 
   scan();
@@ -81,7 +96,7 @@
       return false;
     }
     if (message.type === "SCAN_MEDIA_SOURCES") {
-      sendResponse({ sources: collectMediaSources() });
+      sendResponse(collectMediaSources());
       return false;
     }
   });
